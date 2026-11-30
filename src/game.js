@@ -108,7 +108,24 @@ const el = {
   adCountdown: document.getElementById('ad-countdown'),
   adRewardLabel: document.getElementById('ad-reward-label'),
   adProgressFill: document.getElementById('ad-progress-fill'),
+  cgToast: document.getElementById('cg-toast'),
 };
+
+let toastTimerId = null;
+function showToast(msg, durationMs = 2800) {
+  if (!el.cgToast) return;
+  el.cgToast.textContent = msg;
+  el.cgToast.classList.remove('hidden');
+  if (toastTimerId) clearTimeout(toastTimerId);
+  toastTimerId = setTimeout(() => {
+    el.cgToast?.classList.add('hidden');
+    toastTimerId = null;
+  }, durationMs);
+}
+
+function isLocalHost() {
+  return ['localhost', '127.0.0.1'].includes(window.location.hostname);
+}
 
 // CrazyGames SDK v3 Safe Integration
 function cgGameplayStart() {
@@ -125,19 +142,11 @@ function cgGameplayStop() {
 
 async function initCrazyGamesSDK() {
   try {
-    if (!window.CrazyGames?.SDK && !['localhost', '127.0.0.1'].includes(window.location.hostname)) {
-      await new Promise((resolve) => {
-        const s = document.createElement('script');
-        s.src = 'https://' + 'sdk.crazygames.com/crazygames-sdk-v3.js';
-        s.onload = resolve;
-        s.onerror = resolve;
-        document.head.appendChild(s);
-      });
-    }
     const sdk = window.CrazyGames?.SDK;
-    if (!sdk) {
-      state.cgEnv = 'disabled';
+    if (!sdk || typeof sdk.init !== 'function') {
+      state.cgEnv = isLocalHost() ? 'local' : 'disabled';
       updateBoostButtonsUI();
+      if (state.boxes.length) renderToolboxes();
       return;
     }
     try { sdk.game?.loadingStart(); } catch {}
@@ -145,9 +154,10 @@ async function initCrazyGamesSDK() {
     state.cgEnv = sdk.environment || 'disabled';
     try { sdk.game?.loadingStop(); } catch {}
   } catch {
-    state.cgEnv = 'disabled';
+    state.cgEnv = isLocalHost() ? 'local' : 'disabled';
   }
   updateBoostButtonsUI();
+  if (state.boxes.length) renderToolboxes();
 }
 
 function updateMuteUI() {
@@ -308,10 +318,13 @@ function updateHud() {
 }
 
 function updateBoostButtonsUI() {
-  if (el.lblBoostHole) el.lblBoostHole.textContent = '+1 HOLE (AD)';
-  if (el.lblBoostMatch) el.lblBoostMatch.textContent = 'AUTO-MATCH (AD)';
-  if (el.lblBoostSmash) el.lblBoostSmash.textContent = 'SMOOTH PLATE (AD)';
-  if (el.lblJamHole) el.lblJamHole.textContent = '+1 HOLE (AD)';
+  const adsDisabled = state.cgEnv === 'disabled' || window.CrazyGames?.SDK?.environment === 'disabled';
+  document.body.classList.toggle('ads-disabled', adsDisabled);
+
+  if (el.lblBoostHole) el.lblBoostHole.textContent = adsDisabled ? '+1 HOLE' : '+1 HOLE (AD)';
+  if (el.lblBoostMatch) el.lblBoostMatch.textContent = adsDisabled ? 'AUTO-MATCH' : 'AUTO-MATCH (AD)';
+  if (el.lblBoostSmash) el.lblBoostSmash.textContent = adsDisabled ? 'SMOOTH PLATE' : 'SMOOTH PLATE (AD)';
+  if (el.lblJamHole) el.lblJamHole.textContent = adsDisabled ? '+1 Hole' : '+1 Hole (Ad)';
 
   if (el.btnBoostHole) {
     if (state.bufferMax >= 7) {
@@ -327,12 +340,15 @@ function updateBoostButtonsUI() {
 
 function renderToolboxes() {
   el.toolboxRow.innerHTML = '';
+  const adsDisabled = state.cgEnv === 'disabled' || window.CrazyGames?.SDK?.environment === 'disabled';
 
   state.boxes.forEach((box) => {
     const div = document.createElement('div');
     if (!box.unlocked) {
       div.className = 'toolbox toolbox-locked';
-      div.innerHTML = `<span class="ad-tag">AD</span><span class="padlock-3d">🔒</span><span class="unlock-label">UNLOCK BOX (AD)</span>`;
+      div.innerHTML = adsDisabled
+        ? `<span class="padlock-3d">🔒</span><span class="unlock-label">UNLOCK BOX</span>`
+        : `<span class="ad-tag">AD</span><span class="padlock-3d">🔒</span><span class="unlock-label">UNLOCK BOX (AD)</span>`;
       div.addEventListener('click', () => {
         sound.playClick();
         runRewardedBoost('box', () => {
@@ -637,15 +653,28 @@ function runSimulatedRewardedAd(kind, onGrant) {
 
 // CrazyGames Rewarded Ad + Localhost/Disabled 3s Test Ad Overlay
 function runRewardedBoost(kind, onGrant) {
-  const isLocal = ['localhost', '127.0.0.1'].includes(window.location.hostname);
+  if (state.adInFlight) return;
+  const isLocal = isLocalHost();
   const sdkAd = window.CrazyGames?.SDK?.ad;
+  const adsDisabled = state.cgEnv === 'disabled' || window.CrazyGames?.SDK?.environment === 'disabled';
 
-  if (isLocal || state.cgEnv === 'disabled' || !sdkAd || typeof sdkAd.requestAd !== 'function') {
+  if (isLocal && (!sdkAd || typeof sdkAd.requestAd !== 'function' || adsDisabled)) {
     runSimulatedRewardedAd(kind, onGrant);
     return;
   }
 
+  if (adsDisabled || !sdkAd || typeof sdkAd.requestAd !== 'function') {
+    onGrant();
+    updateBoostButtonsUI();
+    return;
+  }
+
   const prevMuted = state.save.muted;
+  state.adInFlight = true;
+  state.paused = true;
+  sound.setMuted(true);
+  cgGameplayStop();
+
   try {
     sdkAd.requestAd('rewarded', {
       adStarted: () => {
@@ -654,6 +683,8 @@ function runRewardedBoost(kind, onGrant) {
         cgGameplayStop();
       },
       adFinished: () => {
+        state.adInFlight = false;
+        if (el.modalAd) el.modalAd.classList.add('hidden');
         sound.setMuted(prevMuted);
         state.paused = false;
         onGrant();
@@ -661,25 +692,37 @@ function runRewardedBoost(kind, onGrant) {
         if (!state.won && !state.jammed) cgGameplayStart();
       },
       adError: () => {
+        state.adInFlight = false;
+        if (el.modalAd) el.modalAd.classList.add('hidden');
         sound.setMuted(prevMuted);
-        runSimulatedRewardedAd(kind, onGrant);
+        state.paused = false;
+        if (!state.won && !state.jammed) cgGameplayStart();
+        showToast('Ad unavailable right now. Please disable AdBlock or try again.');
       },
     });
   } catch {
+    state.adInFlight = false;
+    if (el.modalAd) el.modalAd.classList.add('hidden');
     sound.setMuted(prevMuted);
-    runSimulatedRewardedAd(kind, onGrant);
+    state.paused = false;
+    if (!state.won && !state.jammed) cgGameplayStart();
+    showToast('Ad unavailable right now. Please try again.');
   }
 }
 
 // CrazyGames Midgame Ad every 3rd completed level
 function runMidgameAd(onDone) {
-  const isLocal = ['localhost', '127.0.0.1'].includes(window.location.hostname);
+  const isLocal = isLocalHost();
   const sdkAd = window.CrazyGames?.SDK?.ad;
-  if (state.levelNum % 3 !== 0 || isLocal || state.cgEnv === 'disabled' || !sdkAd || typeof sdkAd.requestAd !== 'function') {
+  const adsDisabled = state.cgEnv === 'disabled' || window.CrazyGames?.SDK?.environment === 'disabled';
+  if (state.levelNum % 3 !== 0 || isLocal || adsDisabled || !sdkAd || typeof sdkAd.requestAd !== 'function') {
     onDone();
     return;
   }
   const prevMuted = state.save.muted;
+  state.paused = true;
+  sound.setMuted(true);
+  cgGameplayStop();
   try {
     sdkAd.requestAd('midgame', {
       adStarted: () => {

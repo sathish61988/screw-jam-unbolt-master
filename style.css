@@ -511,3 +511,25 @@ html, body {
 .ad-reward-text { font-size: 12px; font-weight: 800; color: #fde68a; letter-spacing: 0.06em; }
 .ad-progress-track { width: 100%; height: 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
 .ad-progress-fill { width: 0%; height: 100%; background: linear-gradient(90deg, #fbbf24, #fef08a); transition: width 0.05s linear; }
+
+.ads-disabled .ad-tag { display: none !important; }
+
+.cg-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  z-index: 90;
+  max-width: min(360px, calc(100vw - 32px));
+  padding: 10px 16px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #3f2415, #23130a);
+  border: 1.5px solid var(--brass);
+  color: #fde68a;
+  font-size: 12px;
+  font-weight: 800;
+  text-align: center;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.65);
+  pointer-events: none;
+}
+.cg-toast.hidden { display: none; }
