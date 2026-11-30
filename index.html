@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+  <title>Screw Jam: Unbolt Master</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Cyber-workshop blurred background decor (wrenches, neon lightning bolt) -->
+    <div class="workshop-bg" aria-hidden="true">
+      <div class="bg-lightning">⚡</div>
+      <div class="bg-wrench bg-wrench-l">🔧</div>
+      <div class="bg-wrench bg-wrench-r">🔩</div>
+    </div>
+
+    <!-- HOME SCREEN (Matches Reference Image 1) -->
+    <section id="screen-home" class="screen screen-home active" aria-label="Home Screen">
+      <div class="home-glass-card">
+        <div class="home-logo-block">
+          <div class="logo-screw-text">SCREW</div>
+          <div class="logo-jam-row">
+            <span>J</span>
+            <span class="letter-a-screw">
+              <span class="letter-a-char">A</span>
+              <span class="mini-screw-3d" aria-hidden="true"></span>
+            </span>
+            <span>M</span>
+          </div>
+          <div class="logo-unbolt-gold">UNBOLT MASTER</div>
+          <div class="edition-pill">⚡ Workshop Edition // 25 Levels ⚡</div>
+        </div>
+
+        <div class="home-preview-wrap">
+          <canvas id="homeCanvas" width="340" height="220"></canvas>
+        </div>
+
+        <div class="home-actions">
+          <button id="btn-home-play" class="btn btn-gold-pill btn-xl" type="button">
+            <span class="play-tri">▶</span>
+            <span>PLAY LEVEL <span id="lbl-home-lvl">01</span></span>
+          </button>
+          <button id="btn-home-levels" class="btn btn-blue-pill btn-lg" type="button">
+            <span class="grid-ico">⊞</span>
+            <span>LEVEL SELECT (25)</span>
+          </button>
+          <button id="btn-home-mute" class="sound-toggle-pill" type="button" aria-pressed="true">
+            <span class="sound-ico">🔊</span>
+            <span id="lbl-home-sound">SOUND: ON</span>
+            <span class="toggle-track"><span class="toggle-thumb"></span></span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- LEVEL SELECT SCREEN -->
+    <section id="screen-levels" class="screen screen-levels" aria-label="Level Select">
+      <header class="top-nav">
+        <button id="btn-levels-back" class="btn btn-circle" type="button" aria-label="Back">←</button>
+        <div class="nav-title">SELECT LEVEL</div>
+        <div class="cleared-pill"><span id="lbl-cleared">0</span>/25</div>
+      </header>
+      <div class="levels-scroll">
+        <div id="levels-grid" class="levels-grid"></div>
+      </div>
+    </section>
+
+    <!-- GAMEPLAY SCREEN (Matches Reference Image 2) -->
+    <section id="screen-game" class="screen screen-game" aria-label="Gameplay">
+      <!-- Compact Top Banner -->
+      <div class="game-top-banner">
+        <span class="banner-bolt" aria-hidden="true"></span>
+        <div class="banner-titles">
+          <div class="banner-main"><span class="cyan-txt">SCREW</span><span class="gold-txt">JAM</span></div>
+          <div class="banner-sub">UNBOLT MASTER</div>
+        </div>
+        <span class="banner-bolt" aria-hidden="true"></span>
+      </div>
+
+      <!-- Stats Row + Circular Sound & Menu -->
+      <header class="hud-bar">
+        <div class="hud-pill">
+          <span class="hud-ico crown-ico" aria-hidden="true">👑</span>
+          <div class="hud-txt">
+            <span class="hud-label">LEVEL</span>
+            <span id="hud-level" class="hud-val">01/25</span>
+          </div>
+        </div>
+        <div class="hud-pill">
+          <span class="hud-ico star-ico" aria-hidden="true">★</span>
+          <div class="hud-txt">
+            <span class="hud-label">SCORE</span>
+            <span id="hud-score" class="hud-val">0</span>
+          </div>
+        </div>
+        <div class="hud-pill">
+          <span class="hud-ico layers-ico" aria-hidden="true">⧉</span>
+          <div class="hud-txt">
+            <span class="hud-label">PLATES</span>
+            <span id="hud-plates" class="hud-val">0/0</span>
+          </div>
+        </div>
+        <button id="btn-hud-mute" class="btn btn-circle" type="button" title="Toggle Sound">🔊</button>
+        <button id="btn-hud-levels" class="btn btn-circle" type="button" title="Level Select">☰</button>
+      </header>
+
+      <!-- 4 Toolbox Slots -->
+      <div id="toolbox-row" class="toolbox-row" aria-label="Toolboxes"></div>
+
+      <!-- Buffer Holes Bar -->
+      <div class="buffer-tray">
+        <div class="buffer-label">BUFFER HOLES (<span id="lbl-buffer-used">0</span>/<span id="lbl-buffer-max">5</span>)</div>
+        <div id="buffer-row" class="buffer-row"></div>
+      </div>
+
+      <!-- 3D Isometric Acrylic Board -->
+      <main class="board-stage">
+        <canvas id="boardCanvas"></canvas>
+      </main>
+
+      <!-- Bottom 3 Glossy Booster Cards -->
+      <footer class="booster-bar">
+        <button id="btn-boost-hole" class="btn btn-boost-card" type="button">
+          <span class="ad-tag">AD</span>
+          <span class="boost-svg" aria-hidden="true">
+            <svg viewBox="0 0 40 40" width="30" height="30">
+              <defs>
+                <radialGradient id="sGrad" cx="35%" cy="30%" r="70%">
+                  <stop offset="0%" stop-color="#ffffff"/><stop offset="55%" stop-color="#94a3b8"/><stop offset="100%" stop-color="#334155"/>
+                </radialGradient>
+              </defs>
+              <rect x="14" y="20" width="12" height="14" rx="3" fill="#475569" stroke="#94a3b8" stroke-width="1"/>
+              <ellipse cx="20" cy="14" rx="13" ry="9" fill="url(#sGrad)" stroke="#e2e8f0" stroke-width="1.5"/>
+              <path d="M14 14 H26 M20 10 V18" stroke="#0f172a" stroke-width="3" stroke-linecap="round"/>
+            </svg>
+          </span>
+          <span id="lbl-boost-hole" class="boost-text">+1 HOLE (AD)</span>
+        </button>
+
+        <button id="btn-boost-match" class="btn btn-boost-card" type="button">
+          <span class="ad-tag">AD</span>
+          <span class="boost-svg" aria-hidden="true">
+            <svg viewBox="0 0 40 40" width="30" height="30">
+              <path d="M20 6 A14 14 0 0 1 33 17" fill="none" stroke="#22d3ee" stroke-width="4.5" stroke-linecap="round"/>
+              <polygon points="35,19 28,17 34,11" fill="#22d3ee"/>
+              <path d="M20 34 A14 14 0 0 1 7 23" fill="none" stroke="#ec4899" stroke-width="4.5" stroke-linecap="round"/>
+              <polygon points="5,21 12,23 6,29" fill="#ec4899"/>
+              <path d="M29 29 A14 14 0 0 1 11 11" fill="none" stroke="#38bdf8" stroke-width="3" stroke-dasharray="4 4"/>
+            </svg>
+          </span>
+          <span id="lbl-boost-match" class="boost-text">AUTO-MATCH (AD)</span>
+        </button>
+
+        <button id="btn-boost-smash" class="btn btn-boost-card" type="button">
+          <span class="ad-tag">AD</span>
+          <span class="boost-svg" aria-hidden="true">
+            <svg viewBox="0 0 40 40" width="30" height="30">
+              <polygon points="20,22 34,28 20,35 6,28" fill="#a855f7" stroke="#e9d5ff" stroke-width="1.2"/>
+              <polygon points="20,15 34,21 20,28 6,21" fill="#3b82f6" stroke="#bfdbfe" stroke-width="1.2"/>
+              <polygon points="20,8 34,14 20,21 6,14" fill="#22d3ee" stroke="#ecfeff" stroke-width="1.5"/>
+            </svg>
+          </span>
+          <span id="lbl-boost-smash" class="boost-text">SMOOTH PLATE (AD)</span>
+        </button>
+      </footer>
+    </section>
+
+    <!-- LEVEL COMPLETE MODAL -->
+    <div id="modal-win" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="win-heading">
+      <div class="modal-card modal-win">
+        <div class="modal-eyebrow success">WORKSHOP CLEARED</div>
+        <h2 id="win-heading" class="modal-heading">LEVEL COMPLETE!</h2>
+        <div id="win-stars" class="win-stars">★★★</div>
+        <div class="win-stats">
+          <div class="win-stat"><span>SCORE</span><strong id="win-score">0</strong></div>
+          <div class="win-stat"><span>PLATES</span><strong id="win-plates">0</strong></div>
+        </div>
+        <div class="modal-actions">
+          <button id="btn-win-next" class="btn btn-gold-pill btn-lg" type="button">NEXT LEVEL →</button>
+          <div class="modal-sub">
+            <button id="btn-win-replay" class="btn btn-blue-pill" type="button">Replay</button>
+            <button id="btn-win-levels" class="btn btn-blue-pill" type="button">Levels</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TRAY JAMMED MODAL -->
+    <div id="modal-jam" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="jam-heading">
+      <div class="modal-card modal-jam">
+        <div class="modal-eyebrow danger">BUFFER OVERFLOW</div>
+        <h2 id="jam-heading" class="modal-heading">TRAY JAMMED!</h2>
+        <p class="modal-desc">All buffer holes are full. Expand the tray or clear a matching set to keep unbolting!</p>
+        <div class="modal-actions">
+          <button id="btn-jam-hole" class="btn btn-gold-pill btn-lg" type="button">
+            <span class="ad-tag">AD</span>
+            <span id="lbl-jam-hole">+1 Hole (Ad)</span>
+          </button>
+          <div class="modal-sub">
+            <button id="btn-jam-retry" class="btn btn-blue-pill" type="button">Retry Level</button>
+            <button id="btn-jam-levels" class="btn btn-blue-pill" type="button">Levels</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <!-- SIMULATED REWARDED AD OVERLAY (Localhost / Fallback) -->
+    <div id="modal-ad" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="ad-heading">
+      <div class="modal-card modal-ad">
+        <div class="ad-modal-top">
+          <span class="ad-tag">AD</span>
+          <span id="ad-countdown" class="ad-timer">3s</span>
+        </div>
+        <div class="modal-eyebrow success">REWARDED AD // ENERGY BOOST</div>
+        <h2 id="ad-heading" class="modal-heading">SPONSORED BOOST</h2>
+        <div class="ad-spinner-box">
+          <div class="ad-ring"></div>
+          <div id="ad-reward-label" class="ad-reward-text">GRANTING REWARD...</div>
+        </div>
+        <div class="ad-progress-track">
+          <div id="ad-progress-fill" class="ad-progress-fill"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="src/game.js"></script>
+</body>
+</html>

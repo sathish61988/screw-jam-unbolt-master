@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="420" height="840" viewBox="0 0 420 840">
+  <defs>
+    <linearGradient id="p1" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#8b552b"/>
+      <stop offset="50%" stop-color="#a66c3e"/>
+      <stop offset="100%" stop-color="#7c4922"/>
+    </linearGradient>
+    <linearGradient id="p2" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#7f4c24"/>
+      <stop offset="50%" stop-color="#9b6336"/>
+      <stop offset="100%" stop-color="#72421d"/>
+    </linearGradient>
+    <linearGradient id="p3" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#915a2f"/>
+      <stop offset="50%" stop-color="#ae7445"/>
+      <stop offset="100%" stop-color="#834e26"/>
+    </linearGradient>
+  </defs>
+
+  <!-- 5 vertical wood planks -->
+  <rect x="0" y="0" width="84" height="840" fill="url(#p1)"/>
+  <rect x="84" y="0" width="84" height="840" fill="url(#p2)"/>
+  <rect x="168" y="0" width="84" height="840" fill="url(#p3)"/>
+  <rect x="252" y="0" width="84" height="840" fill="url(#p1)"/>
+  <rect x="336" y="0" width="84" height="840" fill="url(#p2)"/>
+
+  <!-- Natural vertical wood grain & subtle waves -->
+  <g fill="none" stroke="#4f2b12" stroke-opacity="0.22" stroke-width="1.4">
+    <path d="M 18 0 Q 26 210 15 420 T 22 840"/>
+    <path d="M 48 0 Q 38 240 52 480 T 44 840"/>
+    <path d="M 68 0 Q 74 190 64 410 T 70 840"/>
+    <path d="M 104 0 Q 114 260 100 520 T 108 840"/>
+    <path d="M 138 0 Q 128 220 142 460 T 134 840"/>
+    <path d="M 190 0 Q 202 250 186 500 T 196 840"/>
+    <path d="M 224 0 Q 214 200 230 440 T 220 840"/>
+    <path d="M 274 0 Q 286 240 270 490 T 280 840"/>
+    <path d="M 310 0 Q 300 210 314 450 T 306 840"/>
+    <path d="M 358 0 Q 368 260 354 510 T 364 840"/>
+    <path d="M 392 0 Q 382 200 396 440 T 388 840"/>
+  </g>
+
+  <!-- Wood knots -->
+  <g fill="none" stroke="#4a260e" stroke-opacity="0.34">
+    <ellipse cx="42" cy="240" rx="10" ry="22" stroke-width="2"/>
+    <ellipse cx="42" cy="240" rx="4" ry="9" stroke-width="1.5"/>
+    <ellipse cx="212" cy="560" rx="11" ry="24" stroke-width="2"/>
+    <ellipse cx="212" cy="560" rx="4.5" ry="10" stroke-width="1.5"/>
+    <ellipse cx="378" cy="180" rx="9" ry="18" stroke-width="2"/>
+    <ellipse cx="378" cy="180" rx="3.5" ry="7" stroke-width="1.5"/>
+    <ellipse cx="126" cy="690" rx="8" ry="17" stroke-width="1.8"/>
+  </g>
+
+  <!-- Dark vertical plank seams -->
+  <g stroke="#361c0a" stroke-width="2.5" stroke-opacity="0.72">
+    <line x1="84" y1="0" x2="84" y2="840"/>
+    <line x1="168" y1="0" x2="168" y2="840"/>
+    <line x1="252" y1="0" x2="252" y2="840"/>
+    <line x1="336" y1="0" x2="336" y2="840"/>
+  </g>
+</svg>
