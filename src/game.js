@@ -587,6 +587,7 @@ function checkWinOrJam() {
   if (allRemoved && state.buffer.length === 0) {
     state.won = true;
     cgGameplayStop();
+    try { window.CrazyGames?.SDK?.game?.happytime?.(); } catch {}
     sound.playWin();
 
     const stars = state.moves <= state.level.screws.length + 2 ? 3 : 2;
@@ -842,14 +843,14 @@ async function runRewardedBoost(kind, onGrant) {
           state.paused = false;
           onGrant();
           updateBoostButtonsUI();
-          if (!state.won && !state.jammed) cgGameplayStart();
+          if (!state.won && !state.jammed && !state.timedOut) cgGameplayStart();
         },
         adError: () => {
           state.adInFlight = false;
           if (el.modalAd) el.modalAd.classList.add('hidden');
           sound.setMuted(prevMuted);
           state.paused = false;
-          if (!state.won && !state.jammed) cgGameplayStart();
+          if (!state.won && !state.jammed && !state.timedOut) cgGameplayStart();
           showToast('Ad unavailable right now. Please disable AdBlock or try again.');
         },
       });
@@ -858,7 +859,7 @@ async function runRewardedBoost(kind, onGrant) {
       if (el.modalAd) el.modalAd.classList.add('hidden');
       sound.setMuted(prevMuted);
       state.paused = false;
-      if (!state.won && !state.jammed) cgGameplayStart();
+      if (!state.won && !state.jammed && !state.timedOut) cgGameplayStart();
       showToast('Ad unavailable right now. Please try again.');
     }
     return;
