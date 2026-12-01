@@ -9,12 +9,8 @@
 </head>
 <body>
   <div id="app" class="app-shell">
-    <!-- Cyber-workshop blurred background decor (wrenches, neon lightning bolt) -->
-    <div class="workshop-bg" aria-hidden="true">
-      <div class="bg-lightning">⚡</div>
-      <div class="bg-wrench bg-wrench-l">🔧</div>
-      <div class="bg-wrench bg-wrench-r">🔩</div>
-    </div>
+    <!-- Steampunk Blueprint Workshop ambient vignette overlay -->
+    <div class="workshop-bg" aria-hidden="true"></div>
 
     <!-- HOME SCREEN (Matches Reference Image 1) -->
     <section id="screen-home" class="screen screen-home active" aria-label="Home Screen">
@@ -42,15 +38,18 @@
             <span class="play-tri">▶</span>
             <span>PLAY LEVEL <span id="lbl-home-lvl">01</span></span>
           </button>
-          <button id="btn-home-levels" class="btn btn-blue-pill btn-lg" type="button">
-            <span class="grid-ico">⊞</span>
-            <span>LEVEL SELECT (25)</span>
-          </button>
-          <button id="btn-home-mute" class="sound-toggle-pill" type="button" aria-pressed="true">
-            <span class="sound-ico">🔊</span>
-            <span id="lbl-home-sound">SOUND: ON</span>
-            <span class="toggle-track"><span class="toggle-thumb"></span></span>
-          </button>
+          <div class="home-icon-row">
+            <button id="btn-home-levels" class="btn btn-circle btn-circle-lg" type="button" title="Level Select (25)" aria-label="Level Select">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
+                <rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/>
+                <rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/>
+              </svg>
+            </button>
+            <button id="btn-home-mute" class="btn btn-circle btn-circle-lg" type="button" aria-pressed="true" title="Toggle Sound" aria-label="Toggle Sound">
+              <span class="sound-ico">🔊</span>
+              <span id="lbl-home-sound" class="sr-only">SOUND: ON</span>
+            </button>
+          </div>
         </div>
       </div>
     </section>
@@ -79,13 +78,23 @@
         <span class="banner-bolt" aria-hidden="true"></span>
       </div>
 
-      <!-- Stats Row + Circular Sound & Menu -->
+      <!-- Stats Row + Prominent Timer + Circular Sound & Menu -->
       <header class="hud-bar">
         <div class="hud-pill">
           <span class="hud-ico crown-ico" aria-hidden="true">👑</span>
           <div class="hud-txt">
             <span class="hud-label">LEVEL</span>
             <span id="hud-level" class="hud-val">01/25</span>
+          </div>
+        </div>
+        <div id="timer-pill" class="hud-pill hud-timer">
+          <svg class="hud-timer-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true">
+            <circle cx="12" cy="13" r="8"/>
+            <path d="M12 9v4l2.5 1.5M9.5 3h5"/>
+          </svg>
+          <div class="hud-txt">
+            <span class="hud-label">TIMER</span>
+            <span id="hud-timer" class="hud-val">00:45</span>
           </div>
         </div>
         <div class="hud-pill">
@@ -95,7 +104,7 @@
             <span id="hud-score" class="hud-val">0</span>
           </div>
         </div>
-        <div class="hud-pill">
+        <div class="hud-pill hud-plates-pill">
           <span class="hud-ico layers-ico" aria-hidden="true">⧉</span>
           <div class="hud-txt">
             <span class="hud-label">PLATES</span>
@@ -103,6 +112,7 @@
           </div>
         </div>
         <button id="btn-hud-mute" class="btn btn-circle" type="button" title="Toggle Sound">🔊</button>
+        <button id="btn-hud-pause" class="btn btn-circle" type="button" title="Pause Game" aria-label="Pause Game">⏸</button>
         <button id="btn-hud-levels" class="btn btn-circle" type="button" title="Level Select">☰</button>
       </header>
 
@@ -111,7 +121,7 @@
 
       <!-- Buffer Holes Bar -->
       <div class="buffer-tray">
-        <div class="buffer-label">BUFFER HOLES (<span id="lbl-buffer-used">0</span>/<span id="lbl-buffer-max">5</span>)</div>
+        <div class="buffer-label">BUFFER HOLES (<span id="lbl-buffer-used">0</span>/<span id="lbl-buffer-max">4</span>)</div>
         <div id="buffer-row" class="buffer-row"></div>
       </div>
 
@@ -205,6 +215,39 @@
         </div>
       </div>
     </div>
+    <!-- TIME'S UP MODAL (Chains Cut & Gravity Collapse) -->
+    <div id="modal-timeout" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="timeout-heading">
+      <div class="modal-card modal-jam">
+        <div class="modal-eyebrow danger">CHAINS SNAPPED</div>
+        <h2 id="timeout-heading" class="modal-heading">TIME'S UP!</h2>
+        <p class="modal-desc">The clock ran out and the workshop chains snapped! Watch an ad to restore the board with +30s extra time.</p>
+        <div class="modal-actions">
+          <button id="btn-timeout-extra" class="btn btn-gold-pill btn-lg" type="button">
+            <span class="ad-tag">AD</span>
+            <span id="lbl-timeout-extra">+30s EXTRA TIME (AD)</span>
+          </button>
+          <div class="modal-sub">
+            <button id="btn-timeout-retry" class="btn btn-blue-pill" type="button">RETRY</button>
+            <button id="btn-timeout-levels" class="btn btn-blue-pill" type="button">LEVELS</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PAUSE MODAL -->
+    <div id="pause-overlay" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="pause-heading">
+      <div class="modal-card">
+        <div class="modal-eyebrow">WORKSHOP PAUSED</div>
+        <h2 id="pause-heading" class="modal-heading">GAME PAUSED</h2>
+        <div class="modal-actions">
+          <button id="btn-pause-resume" class="btn btn-gold-pill btn-lg" type="button">RESUME</button>
+          <button id="btn-pause-restart" class="btn btn-blue-pill" type="button">RESTART LEVEL</button>
+          <button id="btn-pause-levels" class="btn btn-blue-pill" type="button">LEVEL SELECT</button>
+          <button id="btn-pause-mute" class="btn btn-blue-pill" type="button">SOUND: ON</button>
+        </div>
+      </div>
+    </div>
+
     <!-- SIMULATED REWARDED AD OVERLAY (Localhost / Fallback) -->
     <div id="modal-ad" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="ad-heading">
       <div class="modal-card modal-ad">

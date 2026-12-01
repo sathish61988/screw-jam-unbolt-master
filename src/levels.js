@@ -5,9 +5,9 @@ export const SCREW_COLORS = {
   red: { name: 'Red', hex: '#ef4444', light: '#fca5a5', dark: '#991b1b', plate: 'rgba(239, 68, 68, 0.36)' },
   blue: { name: 'Blue', hex: '#3b82f6', light: '#93c5fd', dark: '#1e40af', plate: 'rgba(59, 130, 246, 0.36)' },
   green: { name: 'Green', hex: '#10b981', light: '#6ee7b7', dark: '#065f46', plate: 'rgba(16, 185, 129, 0.36)' },
-  amber: { name: 'Amber', hex: '#f59e0b', light: '#fcd34d', dark: '#92400e', plate: 'rgba(245, 158, 11, 0.36)' },
+  amber: { name: 'Yellow', hex: '#eab308', light: '#fef08a', dark: '#854d0e', plate: 'rgba(234, 179, 8, 0.36)' },
   purple: { name: 'Purple', hex: '#a855f7', light: '#d8b4fe', dark: '#6b21a8', plate: 'rgba(168, 85, 247, 0.36)' },
-  cyan: { name: 'Cyan', hex: '#06b6d4', light: '#67e8f9', dark: '#155e75', plate: 'rgba(6, 182, 212, 0.36)' },
+  orange: { name: 'Orange', hex: '#f97316', light: '#fdba74', dark: '#9a3412', plate: 'rgba(249, 115, 22, 0.36)' },
 };
 
 const COLOR_KEYS = Object.keys(SCREW_COLORS);
@@ -38,13 +38,13 @@ export function getLevelMeta(levelNumber) {
     return { lvl, layers: 3 + (lvl >= 7 ? 1 : 0), colorCount: 4, plateCount, totalScrews };
   }
   if (lvl <= 16) {
-    // Levels 9-16 (Challenging): 8-10 densely layered plates, 5 colors (+Purple), 24-30 screws
-    const plateCount = 8 + Math.floor(((lvl - 9) / 7) * 2);
+    // Levels 9-16 (Challenging): 8-11 densely layered plates, 5 colors, 24-30 screws
+    const plateCount = 8 + Math.floor(((lvl - 9) / 7) * 3);
     const totalScrews = 24 + Math.floor((lvl - 9) / 3) * 3;
     return { lvl, layers: 4 + (lvl >= 13 ? 1 : 0), colorCount: 5, plateCount, totalScrews };
   }
-  // Levels 17-25 (Master): 10-13 interlocking plates, 6 colors (+Cyan), 30-36 screws
-  const plateCount = 10 + Math.floor(((lvl - 17) / 8) * 3);
+  // Levels 17-25 (Master): 11-14 interlocking plates, 6 colors, 30-36 screws
+  const plateCount = 11 + Math.floor(((lvl - 17) / 8) * 3);
   const totalScrews = 30 + Math.floor((lvl - 17) / 4) * 3;
   return { lvl, layers: 5 + (lvl >= 21 ? 1 : 0), colorCount: 6, plateCount, totalScrews };
 }
@@ -95,9 +95,18 @@ export function generateLevel(levelNumber) {
   const meta = getLevelMeta(levelNumber);
   const rng = mulberry32(0x51a7b3c9 ^ (meta.lvl * 1597334677));
 
-  const activeColors = COLOR_KEYS.slice(0, meta.colorCount);
+  const shuffle = (arr) => {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  };
 
-  // Build exact multiples-of-3 color pool
+  const palette = shuffle([...COLOR_KEYS]);
+  const activeColors = palette.slice(0, meta.colorCount);
+
+  // Build exact multiples-of-3 color pool (3, 6, or 9 per color)
   const colorCounts = {};
   activeColors.forEach(c => { colorCounts[c] = 3; });
   let remaining = meta.totalScrews - activeColors.length * 3;
@@ -108,22 +117,23 @@ export function generateLevel(levelNumber) {
     ci++;
   }
 
-  // Separate into primary (buried on lower layers) & off-color (upper layers) for strategic depth
+  // Build exact box queue matching screwCount / 3 per color
+  const boxQueue = [];
+  for (const [col, cnt] of Object.entries(colorCounts)) {
+    const boxesNeeded = Math.floor(cnt / 3);
+    for (let b = 0; b < boxesNeeded; b++) boxQueue.push(col);
+  }
+
+  // Separate into buried & upper pools while preserving exact multiples of 3
   const primaryColors = activeColors.slice(0, 2);
   const buriedPool = [];
   const upperPool = [];
   for (const [col, cnt] of Object.entries(colorCounts)) {
     for (let k = 0; k < cnt; k++) {
-      if (primaryColors.includes(col) && k < Math.ceil(cnt * 0.65)) buriedPool.push(col);
+      if (primaryColors.includes(col) && k < Math.ceil(cnt * 0.5)) buriedPool.push(col);
       else upperPool.push(col);
     }
   }
-  const shuffle = (arr) => {
-    for (let i = arr.length - 1; i > 0; i--) {
-      const j = Math.floor(rng() * (i + 1));
-      [arr[i], arr[j]] = [arr[j], arr[i]];
-    }
-  };
   shuffle(buriedPool);
   shuffle(upperPool);
 
@@ -178,10 +188,11 @@ export function generateLevel(levelNumber) {
     const isLower = p.layer < Math.ceil(meta.layers / 2);
 
     for (let s = 0; s < count; s++) {
+      if (buriedPool.length === 0 && upperPool.length === 0) break;
       let col;
       if (isLower && buriedPool.length > 0) col = buriedPool.pop();
       else if (upperPool.length > 0) col = upperPool.pop();
-      else col = buriedPool.pop() || activeColors[0];
+      else col = buriedPool.pop();
 
       const [sxNorm, syNorm] = p.slots[s % p.slots.length];
       screws.push({
@@ -215,11 +226,60 @@ export function generateLevel(levelNumber) {
     });
   }
 
+  // Special Challenge Screws: Key & Padlock (Level 4+), Frozen/Ice (Level 8+)
+  if (meta.lvl >= 4 && screws.length >= 6) {
+    const topScrew = [...screws].sort((a, b) => b.layer - a.layer)[0];
+    const lockTarget = screws.find((s) => s.id !== topScrew.id && s.layer <= topScrew.layer) || screws[screws.length - 1];
+    if (topScrew && lockTarget && topScrew.id !== lockTarget.id) {
+      topScrew.special = 'key';
+      topScrew.keyId = 1;
+      lockTarget.special = 'lock';
+      lockTarget.lockedByKey = 1;
+      lockTarget.locked = true;
+    }
+  }
+
+  if (meta.lvl >= 8 && screws.length >= 9) {
+    const iceCount = meta.lvl >= 15 ? 2 : 1;
+    let placed = 0;
+    for (const s of screws) {
+      if (!s.special && s.layer >= Math.floor(meta.layers / 2)) {
+        s.iceLeft = 2;
+        placed++;
+        if (placed >= iceCount) break;
+      }
+    }
+  }
+
   return {
     levelNumber: meta.lvl,
     layers: meta.layers,
     plates,
     screws,
+    boxQueue,
     totalPlates: plates.length,
   };
+}
+
+export function validateAllLevels() {
+  for (let lvl = 1; lvl <= TOTAL_LEVELS; lvl++) {
+    const data = generateLevel(lvl);
+    const screwCounts = {};
+    for (const s of data.screws) {
+      screwCounts[s.color] = (screwCounts[s.color] || 0) + 1;
+    }
+    const boxCounts = {};
+    for (const c of data.boxQueue) {
+      boxCounts[c] = (boxCounts[c] || 0) + 1;
+    }
+    for (const [col, cnt] of Object.entries(screwCounts)) {
+      if (cnt % 3 !== 0) {
+        throw new Error(`Level ${lvl} color ${col} count ${cnt} is not a multiple of 3`);
+      }
+      if ((boxCounts[col] || 0) !== cnt / 3) {
+        throw new Error(`Level ${lvl} box parity mismatch for ${col}`);
+      }
+    }
+  }
+  return true;
 }
