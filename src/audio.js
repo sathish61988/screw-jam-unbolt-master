@@ -126,10 +126,15 @@ class SoundEngine {
     if (!this.bgmInterval && !this.effectivelyMuted) this.startBGM();
   }
 
-  playUnscrew() {
-    this.tone({ freq: 880, endFreq: 420, type: 'sawtooth', duration: 0.055, gain: 0.1 });
-    this.tone({ freq: 1320, endFreq: 780, type: 'triangle', duration: 0.08, gain: 0.14, delay: 0.025 });
+  playUnscrew(combo = 1) {
+    const pitch = Math.pow(1.06, Math.min(combo - 1, 8));
+    this.tone({ freq: 880 * pitch, endFreq: 420 * pitch, type: 'sawtooth', duration: 0.055, gain: 0.1 });
+    this.tone({ freq: 1320 * pitch, endFreq: 780 * pitch, type: 'triangle', duration: 0.08, gain: 0.14, delay: 0.025 });
     if (!this.bgmInterval && !this.effectivelyMuted) this.startBGM();
+  }
+
+  playWhoosh() {
+    this.tone({ freq: 280, endFreq: 760, type: 'sine', duration: 0.14, gain: 0.08 });
   }
 
   playBufferDrop() {
@@ -137,13 +142,15 @@ class SoundEngine {
   }
 
   playPlateDrop() {
-    this.tone({ freq: 180, endFreq: 55, type: 'triangle', duration: 0.22, gain: 0.18 });
+    this.tone({ freq: 165, endFreq: 48, type: 'triangle', duration: 0.24, gain: 0.2 });
+    this.tone({ freq: 520, endFreq: 180, type: 'square', duration: 0.09, gain: 0.06, delay: 0.02 });
   }
 
-  playBoxSeal() {
-    this.tone({ freq: 523.25, type: 'triangle', duration: 0.12, gain: 0.15 });
-    this.tone({ freq: 659.25, type: 'triangle', duration: 0.12, gain: 0.15, delay: 0.06 });
-    this.tone({ freq: 783.99, type: 'sine', duration: 0.18, gain: 0.16, delay: 0.12 });
+  playBoxSeal(combo = 1) {
+    const p = Math.pow(1.06, Math.min(combo - 1, 6));
+    this.tone({ freq: 523.25 * p, type: 'triangle', duration: 0.12, gain: 0.15 });
+    this.tone({ freq: 659.25 * p, type: 'triangle', duration: 0.12, gain: 0.15, delay: 0.06 });
+    this.tone({ freq: 783.99 * p, type: 'sine', duration: 0.18, gain: 0.16, delay: 0.12 });
   }
 
   playMatch() { this.playBoxSeal(); }

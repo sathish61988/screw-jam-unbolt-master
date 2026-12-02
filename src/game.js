@@ -73,6 +73,11 @@ const state = {
   })),
   ripples: [],
   particles: [],
+  dustPuffs: [],
+  popups: [],
+  combo: 0,
+  comboTimer: 0,
+  shake: 0,
   flyingScrews: [],
   hoverScrewId: null,
   cgEnv: 'disabled',
@@ -191,6 +196,13 @@ function initCrazyGamesSDK() {
       try { sdk.game?.loadingStart(); } catch { }
       await sdk.init();
       state.cgEnv = sdk.environment || 'disabled';
+      try {
+        const applySdkMute = (muted) => {
+          if (typeof muted === 'boolean') sound.setAdMuted(muted);
+        };
+        applySdkMute(sdk.game?.settings?.muteAudio);
+        sdk.game?.settings?.addSettingsChangeListener?.((s) => applySdkMute(s?.muteAudio));
+      } catch { }
       try { sdk.game?.loadingStop(); } catch { }
     } catch {
       state.cgEnv = isLocalHost() ? 'local' : 'disabled';
@@ -397,6 +409,11 @@ function startLevel(levelNumber) {
   }
   state.preCollapseSnapshot = null;
   state.particles = [];
+  state.dustPuffs = [];
+  state.popups = [];
+  state.combo = 0;
+  state.comboTimer = 0;
+  state.shake = 0;
   state.flyingScrews = [];
   state.freeBoostUsedThisLevel = { box: false, hole: false, match: false, smash: false };
 
@@ -431,8 +448,8 @@ function updateBoostButtonsUI() {
   document.body.classList.toggle('ads-disabled', adsDisabled);
 
   if (el.lblBoostHole) el.lblBoostHole.textContent = adsDisabled ? '+1 HOLE' : '+1 HOLE (AD)';
-  if (el.lblBoostMatch) el.lblBoostMatch.textContent = adsDisabled ? 'AUTO-MATCH' : 'AUTO-MATCH (AD)';
-  if (el.lblBoostSmash) el.lblBoostSmash.textContent = adsDisabled ? 'SMOOTH PLATE' : 'SMOOTH PLATE (AD)';
+  if (el.lblBoostMatch) el.lblBoostMatch.textContent = adsDisabled ? 'MAGNET' : 'MAGNET (AD)';
+  if (el.lblBoostSmash) el.lblBoostSmash.textContent = adsDisabled ? 'HAMMER' : 'HAMMER (AD)';
   if (el.lblJamHole) el.lblJamHole.textContent = adsDisabled ? '+1 Hole' : '+1 Hole (Ad)';
 
   if (el.btnBoostHole) {
@@ -562,6 +579,26 @@ function spawnCyanSparks(sx, sy, color = '#22d3ee', count = 16) {
   }
 }
 
+function spawnDustPuffs(cx, cy, count = 8) {
+  for (let i = 0; i < count; i++) {
+    const ang = (Math.PI * 2 * i) / count + Math.random() * 0.5;
+    const spd = 25 + Math.random() * 55;
+    state.dustPuffs.push({
+      x: cx + (Math.random() - 0.5) * 20,
+      y: cy + (Math.random() - 0.5) * 14,
+      vx: Math.cos(ang) * spd,
+      vy: Math.sin(ang) * spd - 12,
+      r: 7 + Math.random() * 9,
+      life: 0.45 + Math.random() * 0.25,
+      maxLife: 0.7,
+    });
+  }
+}
+
+function spawnScorePopup(x, y, text, color = '#fde047') {
+  state.popups.push({ x, y, text, color, life: 0.85, maxLife: 0.85 });
+}
+
 function checkPlatesDrop() {
   if (!state.level) return;
   for (const p of state.level.plates) {
@@ -573,9 +610,12 @@ function checkPlatesDrop() {
       p.vy = 0.2;
       p.vRot = p.angularVelocity || (Math.random() - 0.5) * 2.2;
       state.score += 100;
+      state.shake = Math.max(state.shake, 5);
       sound.playPlateDrop();
       if (p.centerScreen) {
         spawnCyanSparks(p.centerScreen.x, p.centerScreen.y, '#22d3ee', 20);
+        spawnDustPuffs(p.centerScreen.x, p.centerScreen.y, 10);
+        spawnScorePopup(p.centerScreen.x, p.centerScreen.y - 12, '+100', '#34d399');
       }
     }
   }
@@ -666,36 +706,52 @@ function collectScrew(screw) {
   const startY = typeof screw.screenY === 'number' ? screw.screenY : h * 0.5;
   const targetX = boxIdx >= 0 ? ((boxIdx + 0.5) / 4) * w : w * 0.5;
 
+  const ctrlX = (startX + targetX) * 0.5 + (startX < w * 0.5 ? -40 : 40);
+  const ctrlY = Math.min(startY, 20) - 65;
+
   state.flyingScrews.push({
     sx: startX,
     sy: startY,
+    cx: ctrlX,
+    cy: ctrlY,
     tx: targetX,
     ty: -16,
     color: screw.color,
     t: 0,
-    dur: 0.32,
+    dur: 0.34,
     angle: 0,
   });
+
+  state.combo = state.comboTimer > 0 ? Math.min(8, state.combo + 1) : 1;
+  state.comboTimer = 2.8;
 
   const box = boxIdx >= 0 ? state.boxes[boxIdx] : null;
   let completedBoxIdx = -1;
   if (box) {
-    sound.playUnscrew();
+    sound.playUnscrew(state.combo);
+    sound.playWhoosh();
     box.count++;
-    state.score += 50;
+    const pts = 50 * (state.combo >= 2 ? 2 : 1);
+    state.score += pts;
+    const popLabel = state.combo >= 2 ? `${state.combo}x COMBO! +${pts}` : `+${pts}`;
+    spawnScorePopup(startX, startY - 18, popLabel, state.combo >= 2 ? '#f472b6' : '#fde047');
+
     if (box.count >= 3) {
       completedBoxIdx = boxIdx;
-      sound.playBoxSeal();
+      sound.playBoxSeal(state.combo);
       state.score += 150;
+      state.shake = Math.max(state.shake, 6);
       const burstX = ((boxIdx + 0.5) / 4) * w;
-      spawnCyanSparks(burstX, 18, SCREW_COLORS[screw.color].light, 22);
-      spawnCyanSparks(burstX, 18, '#fbbf24', 14);
+      spawnCyanSparks(burstX, 18, SCREW_COLORS[screw.color].light, 24);
+      spawnCyanSparks(burstX, 18, '#fbbf24', 16);
+      spawnScorePopup(burstX, 42, 'BOX CLEAR +150!', '#fbbf24');
       box.color = null;
       box.count = 0;
       assignEmptyBoxes();
       flushBufferToBoxes();
     }
   } else if (state.buffer.length < state.bufferMax) {
+    sound.playUnscrew(1);
     sound.playBufferDrop();
     state.buffer.push(screw.color);
   }
@@ -1251,6 +1307,26 @@ function drawSuspendedPlate(ctx, px, py, pw, ph, col, plateObj = null, padX = 0,
   // Crisp inner top bevel highlight + outer edge
   drawPlateRects(ctx, rectsPx, rad, 0, 0, 'rgba(0,0,0,0)', 'rgba(255, 255, 255, 0.68)', 2.4);
   drawPlateRects(ctx, rectsPx, rad, 0, 0, 'rgba(0,0,0,0)', col.light, 1.2);
+
+  // Subtle 3D metallic corner rivets
+  const mainR = rectsPx[0];
+  if (mainR && mainR.w > 28 && mainR.h > 28) {
+    const rivets = [
+      [mainR.x + 10, mainR.y + 10],
+      [mainR.x + mainR.w - 10, mainR.y + 10],
+      [mainR.x + 10, mainR.y + mainR.h - 10],
+      [mainR.x + mainR.w - 10, mainR.y + mainR.h - 10],
+    ];
+    for (const [rx, ry] of rivets) {
+      ctx.fillStyle = 'rgba(226, 232, 240, 0.72)';
+      ctx.beginPath();
+      ctx.arc(rx, ry, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.55)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+  }
   ctx.restore();
 }
 
@@ -1371,6 +1447,17 @@ function drawBoard(dt, nowSec = 0) {
   const w = rect.width;
   const h = rect.height;
   ctx.clearRect(0, 0, w, h);
+
+  if (state.comboTimer > 0) {
+    state.comboTimer = Math.max(0, state.comboTimer - dt);
+    if (state.comboTimer === 0) state.combo = 0;
+  }
+
+  ctx.save();
+  if (state.shake > 0.1) {
+    state.shake = Math.max(0, state.shake - dt * 28);
+    ctx.translate((Math.random() - 0.5) * state.shake, (Math.random() - 0.5) * state.shake);
+  }
 
   const beamY = 12;
   const padX = w * 0.05;
@@ -1555,17 +1642,49 @@ function drawBoard(dt, nowSec = 0) {
     ctx.restore();
   }
 
-  // Flying unscrew animations
+  // Curved Bezier flying unscrew animations with trailing sparks
   for (let i = state.flyingScrews.length - 1; i >= 0; i--) {
     const fs = state.flyingScrews[i];
     fs.t += dt;
     const p = Math.min(1, fs.t / fs.dur);
-    const ease = 1 - Math.pow(1 - p, 3);
-    const cxPos = fs.sx + (fs.tx - fs.sx) * ease;
-    const cyPos = fs.sy + (fs.ty - fs.sy) * ease - Math.sin(p * Math.PI) * (h * 0.08);
-    fs.angle += dt * 22;
+    const inv = 1 - p;
+    const cxPos = inv * inv * fs.sx + 2 * inv * p * fs.cx + p * p * fs.tx;
+    const cyPos = inv * inv * fs.sy + 2 * inv * p * fs.cy + p * p * fs.ty;
+    fs.angle += dt * 26;
+    if (Math.random() < 0.65) {
+      state.particles.push({
+        x: cxPos,
+        y: cyPos,
+        vx: (Math.random() - 0.5) * 40,
+        vy: 20 + Math.random() * 40,
+        life: 0.22,
+        maxLife: 0.22,
+        color: SCREW_COLORS[fs.color].light,
+        r: 2.2,
+      });
+    }
     drawScrewTopCap(ctx, cxPos, cyPos, screwR * (1 - 0.25 * p), fs.color, false, fs.angle, true, false);
     if (p >= 1) state.flyingScrews.splice(i, 1);
+  }
+
+  // Dust puffs when plates detach
+  for (let i = state.dustPuffs.length - 1; i >= 0; i--) {
+    const dp = state.dustPuffs[i];
+    dp.x += dp.vx * dt;
+    dp.y += dp.vy * dt;
+    dp.r += 14 * dt;
+    dp.life -= dt;
+    if (dp.life <= 0) {
+      state.dustPuffs.splice(i, 1);
+      continue;
+    }
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, (dp.life / dp.maxLife) * 0.45);
+    ctx.fillStyle = '#e2e8f0';
+    ctx.beginPath();
+    ctx.arc(dp.x, dp.y, dp.r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
   }
 
   // Cyan energy sparks
@@ -1607,6 +1726,51 @@ function drawBoard(dt, nowSec = 0) {
     ctx.stroke();
     ctx.restore();
   }
+
+  // Floating score & combo popups
+  for (let i = state.popups.length - 1; i >= 0; i--) {
+    const pop = state.popups[i];
+    pop.life -= dt;
+    pop.y -= 38 * dt;
+    if (pop.life <= 0) {
+      state.popups.splice(i, 1);
+      continue;
+    }
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, (pop.life / pop.maxLife) * 1.4);
+    ctx.font = '900 16px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#050814';
+    ctx.strokeText(pop.text, pop.x, pop.y);
+    ctx.fillStyle = pop.color;
+    ctx.fillText(pop.text, pop.x, pop.y);
+    ctx.restore();
+  }
+
+  // Animated pulsing tutorial hand pointer on Level 1 before first tap
+  if (state.levelNum === 1 && state.moves === 0 && !state.paused && !state.won && !state.timedOut) {
+    const firstScrew = state.level.screws.find((s) => !s.removed && typeof s.screenX === 'number' && !isScrewBlocked(s));
+    if (firstScrew) {
+      const pulse = 1 + Math.sin(nowSec * 5) * 0.14;
+      const bob = Math.sin(nowSec * 5) * 5;
+      ctx.save();
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(firstScrew.screenX, firstScrew.screenY, screwR * 1.35 * pulse, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.translate(firstScrew.screenX + 12, firstScrew.screenY + 20 + bob);
+      ctx.font = '28px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('👆', 0, 0);
+      ctx.restore();
+    }
+  }
+
+  ctx.restore();
 }
 
 function drawHomeShowcase(nowSec) {
