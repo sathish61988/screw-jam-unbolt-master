@@ -340,6 +340,16 @@ html, body {
   margin-top: 2px;
 }
 .btn-circle-lg { width: 46px; height: 46px; font-size: 18px; }
+.btn-arcade-link {
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+}
+.btn-arcade-link:hover { background: rgba(255, 255, 255, 0.14); color: #fff; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
 
 .btn-circle {

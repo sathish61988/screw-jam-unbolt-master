@@ -103,6 +103,7 @@ const el = {
   btnHomePlay: document.getElementById('btn-home-play'),
   btnHomeLevels: document.getElementById('btn-home-levels'),
   btnHomeMute: document.getElementById('btn-home-mute'),
+  btnHomeArcade: document.getElementById('btn-home-arcade'),
   homeCanvas: document.getElementById('homeCanvas'),
   btnLevelsBack: document.getElementById('btn-levels-back'),
   lblCleared: document.getElementById('lbl-cleared'),
@@ -1799,6 +1800,17 @@ function init() {
   el.btnHomePlay?.addEventListener('click', () => { safePlayClick(); startLevel(state.save.unlocked); });
   el.btnHomeLevels?.addEventListener('click', () => { safePlayClick(); showScreen('levels'); });
   el.btnHomeMute?.addEventListener('click', toggleMute);
+  el.btnHomeArcade?.addEventListener('click', () => {
+    safePlayClick();
+    const arcadeUrl = 'https://t.me/TapZoneArcadeBot/arcade';
+    try {
+      if (window.Telegram?.WebApp?.openTelegramLink) {
+        window.Telegram.WebApp.openTelegramLink(arcadeUrl);
+        return;
+      }
+    } catch (_) {}
+    window.open(arcadeUrl, '_blank', 'noopener,noreferrer');
+  });
   el.btnHudMute?.addEventListener('click', toggleMute);
   el.btnHudPause?.addEventListener('click', () => {
     if (state.screen !== 'game' || state.won || state.jammed || state.collapsing || state.timedOut) return;
