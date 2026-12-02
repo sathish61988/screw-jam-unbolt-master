@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
   <title>Screw Jam: Unbolt Master</title>
-  <script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -111,6 +111,7 @@
             <span id="hud-plates" class="hud-val">0/0</span>
           </div>
         </div>
+        <button id="btn-hud-invite" class="btn btn-hud-invite" type="button" title="Invite a friend for +1 free Magnet">INVITE +1</button>
         <button id="btn-hud-mute" class="btn btn-circle" type="button" title="Toggle Sound">🔊</button>
         <button id="btn-hud-pause" class="btn btn-circle" type="button" title="Pause Game" aria-label="Pause Game">⏸</button>
         <button id="btn-hud-levels" class="btn btn-circle" type="button" title="Level Select">☰</button>
@@ -267,8 +268,8 @@
       </div>
     </div>
 
-    <!-- BRIEF TOAST MESSAGE (AdError / Status) -->
-    <div id="cg-toast" class="cg-toast hidden" role="status" aria-live="polite"></div>
+    <!-- BRIEF TOAST MESSAGE (Ad / Invite Status) -->
+    <div id="tma-toast" class="tma-toast hidden" role="status" aria-live="polite"></div>
   </div>
 
   <script type="module" src="src/game.js"></script>

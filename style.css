@@ -476,6 +476,27 @@ html, body {
   .hud-plates-pill { display: none; }
 }
 
+.btn-hud-invite {
+  height: 34px;
+  padding: 0 9px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #0e7490 0%, #155e75 55%, #083344 100%);
+  border: 1.5px solid var(--cyan-glow);
+  color: #ecfeff;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  flex-shrink: 0;
+  box-shadow: 0 3px 0 #04202b, 0 4px 10px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(165, 243, 252, 0.35);
+}
+
+.btn-hud-invite:disabled {
+  opacity: 0.55;
+  border-color: rgba(148, 163, 184, 0.45);
+  color: #cbd5e1;
+}
+
 /* 4 SLEEK 3D MOLDED TOOLBOX TRAYS */
 .toolbox-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; margin-bottom: 8px; }
 
@@ -706,7 +727,7 @@ html, body {
 
 .ads-disabled .ad-tag { display: none !important; }
 
-.cg-toast {
+.tma-toast {
   position: fixed;
   left: 50%;
   bottom: 24px;

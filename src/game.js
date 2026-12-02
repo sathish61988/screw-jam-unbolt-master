@@ -1,4 +1,5 @@
 import { sound } from './audio.js';
+import { TMA } from './telegram-sdk.js';
 import {
   generateLevel,
   getLevelMeta,
@@ -8,6 +9,7 @@ import {
 } from './levels.js';
 
 const STORAGE_KEY = 'screw_jam_unbolt_master_v1';
+const INVITE_COOLDOWN_MS = 60000;
 
 function loadSave() {
   try {
@@ -18,10 +20,12 @@ function loadSave() {
         unlocked: Math.max(1, Math.min(TOTAL_LEVELS, Number(p.unlocked) || 1)),
         stars: p.stars && typeof p.stars === 'object' ? p.stars : {},
         muted: Boolean(p.muted),
+        freeMagnetCharges: Math.max(0, Number(p.freeMagnetCharges) || 0),
+        inviteCooldownUntil: Math.max(0, Number(p.inviteCooldownUntil) || 0),
       };
     }
   } catch { }
-  return { unlocked: 1, stars: {}, muted: false };
+  return { unlocked: 1, stars: {}, muted: false, freeMagnetCharges: 0, inviteCooldownUntil: 0 };
 }
 
 function writeSave(save) {
@@ -80,8 +84,6 @@ const state = {
   shake: 0,
   flyingScrews: [],
   hoverScrewId: null,
-  cgEnv: 'disabled',
-  cgGameplayActive: false,
   freeBoostUsedThisLevel: { box: false, hole: false, match: false, smash: false },
   boostCooldownUntil: 0,
   lastFrame: performance.now(),
@@ -106,6 +108,7 @@ const el = {
   lblCleared: document.getElementById('lbl-cleared'),
   levelsGrid: document.getElementById('levels-grid'),
   btnHudLevels: document.getElementById('btn-hud-levels'),
+  btnHudInvite: document.getElementById('btn-hud-invite'),
   btnHudMute: document.getElementById('btn-hud-mute'),
   btnHudPause: document.getElementById('btn-hud-pause'),
   pauseOverlay: document.getElementById('pause-overlay'),
@@ -149,68 +152,49 @@ const el = {
   adCountdown: document.getElementById('ad-countdown'),
   adRewardLabel: document.getElementById('ad-reward-label'),
   adProgressFill: document.getElementById('ad-progress-fill'),
-  cgToast: document.getElementById('cg-toast'),
+  tmaToast: document.getElementById('tma-toast'),
 };
 
 let toastTimerId = null;
 function showToast(msg, durationMs = 2800) {
-  if (!el.cgToast) return;
-  el.cgToast.textContent = msg;
-  el.cgToast.classList.remove('hidden');
+  if (!el.tmaToast) return;
+  el.tmaToast.textContent = msg;
+  el.tmaToast.classList.remove('hidden');
   if (toastTimerId) clearTimeout(toastTimerId);
   toastTimerId = setTimeout(() => {
-    el.cgToast?.classList.add('hidden');
+    el.tmaToast?.classList.add('hidden');
     toastTimerId = null;
   }, durationMs);
 }
 
-function isLocalHost() {
-  return ['localhost', '127.0.0.1'].includes(window.location.hostname);
+function updateInviteButtonUI() {
+  if (!el.btnHudInvite) return;
+  const remMs = state.save.inviteCooldownUntil - Date.now();
+  if (remMs > 0) {
+    const remSec = Math.ceil(remMs / 1000);
+    el.btnHudInvite.disabled = true;
+    el.btnHudInvite.textContent = `INVITE ${remSec}s`;
+  } else {
+    el.btnHudInvite.disabled = false;
+    el.btnHudInvite.textContent = 'INVITE +1';
+  }
 }
 
-// CrazyGames SDK v3 Safe Integration
-function cgGameplayStart() {
-  if (state.cgGameplayActive) return;
-  state.cgGameplayActive = true;
-  try { window.CrazyGames?.SDK?.game?.gameplayStart(); } catch { }
-}
-
-function cgGameplayStop() {
-  if (!state.cgGameplayActive) return;
-  state.cgGameplayActive = false;
-  try { window.CrazyGames?.SDK?.game?.gameplayStop(); } catch { }
-}
-
-let sdkInitPromise = null;
-function initCrazyGamesSDK() {
-  if (sdkInitPromise) return sdkInitPromise;
-  sdkInitPromise = (async () => {
-    try {
-      const sdk = window.CrazyGames?.SDK;
-      if (!sdk || typeof sdk.init !== 'function') {
-        state.cgEnv = isLocalHost() ? 'local' : 'disabled';
-        updateBoostButtonsUI();
-        if (state.boxes.length) renderToolboxes();
-        return;
-      }
-      try { sdk.game?.loadingStart(); } catch { }
-      await sdk.init();
-      state.cgEnv = sdk.environment || 'disabled';
-      try {
-        const applySdkMute = (muted) => {
-          if (typeof muted === 'boolean') sound.setAdMuted(muted);
-        };
-        applySdkMute(sdk.game?.settings?.muteAudio);
-        sdk.game?.settings?.addSettingsChangeListener?.((s) => applySdkMute(s?.muteAudio));
-      } catch { }
-      try { sdk.game?.loadingStop(); } catch { }
-    } catch {
-      state.cgEnv = isLocalHost() ? 'local' : 'disabled';
-    }
-    updateBoostButtonsUI();
-    if (state.boxes.length) renderToolboxes();
-  })();
-  return sdkInitPromise;
+function handleInviteClick() {
+  if (state.save.inviteCooldownUntil > Date.now()) {
+    updateInviteButtonUI();
+    return;
+  }
+  safePlayClick();
+  TMA.shareGame();
+  state.save.freeMagnetCharges = (state.save.freeMagnetCharges || 0) + 1;
+  state.save.inviteCooldownUntil = Date.now() + INVITE_COOLDOWN_MS;
+  writeSave(state.save);
+  updateInviteButtonUI();
+  updateBoostButtonsUI();
+  try { sound.playBoxSeal(); } catch { }
+  TMA.haptic('success');
+  showToast('Invite shared! +1 Free Magnet charge!');
 }
 
 function updateMuteUI() {
@@ -424,7 +408,7 @@ function startLevel(levelNumber) {
   renderBuffer();
   updateHud();
   updateBoostButtonsUI();
-  cgGameplayStart();
+  updateInviteButtonUI();
 }
 
 function updateHud() {
@@ -444,13 +428,19 @@ function updateHud() {
 }
 
 function updateBoostButtonsUI() {
-  const adsDisabled = state.cgEnv === 'disabled' || window.CrazyGames?.SDK?.environment === 'disabled';
-  document.body.classList.toggle('ads-disabled', adsDisabled);
+  document.body.classList.remove('ads-disabled');
+  const freeMagnets = state.save.freeMagnetCharges || 0;
 
-  if (el.lblBoostHole) el.lblBoostHole.textContent = adsDisabled ? '+1 HOLE' : '+1 HOLE (AD)';
-  if (el.lblBoostMatch) el.lblBoostMatch.textContent = adsDisabled ? 'MAGNET' : 'MAGNET (AD)';
-  if (el.lblBoostSmash) el.lblBoostSmash.textContent = adsDisabled ? 'HAMMER' : 'HAMMER (AD)';
-  if (el.lblJamHole) el.lblJamHole.textContent = adsDisabled ? '+1 Hole' : '+1 Hole (Ad)';
+  if (el.lblBoostHole) el.lblBoostHole.textContent = '+1 HOLE (AD)';
+  if (el.lblBoostMatch) {
+    el.lblBoostMatch.textContent = freeMagnets > 0 ? `MAGNET (FREE ×${freeMagnets})` : 'MAGNET (AD)';
+  }
+  if (el.btnBoostMatch) {
+    const adTag = el.btnBoostMatch.querySelector('.ad-tag');
+    if (adTag) adTag.style.display = freeMagnets > 0 ? 'none' : '';
+  }
+  if (el.lblBoostSmash) el.lblBoostSmash.textContent = 'HAMMER (AD)';
+  if (el.lblJamHole) el.lblJamHole.textContent = '+1 Hole (Ad)';
 
   if (el.btnBoostHole) {
     if (state.bufferMax >= 7) {
@@ -466,15 +456,12 @@ function updateBoostButtonsUI() {
 
 function renderToolboxes() {
   el.toolboxRow.innerHTML = '';
-  const adsDisabled = state.cgEnv === 'disabled' || window.CrazyGames?.SDK?.environment === 'disabled';
 
   state.boxes.forEach((box) => {
     const div = document.createElement('div');
     if (!box.unlocked) {
       div.className = 'toolbox toolbox-locked';
-      div.innerHTML = adsDisabled
-        ? `<span class="padlock-3d">🔒</span><span class="unlock-label">UNLOCK BOX</span>`
-        : `<span class="ad-tag">AD</span><span class="padlock-3d">🔒</span><span class="unlock-label">UNLOCK BOX (AD)</span>`;
+      div.innerHTML = `<span class="ad-tag">AD</span><span class="padlock-3d">🔒</span><span class="unlock-label">UNLOCK BOX (AD)</span>`;
       div.addEventListener('click', () => {
         sound.playClick();
         runRewardedBoost('box', () => {
@@ -626,8 +613,7 @@ function checkWinOrJam() {
   const allRemoved = state.level.screws.every(s => s.removed);
   if (allRemoved && state.buffer.length === 0) {
     state.won = true;
-    cgGameplayStop();
-    try { window.CrazyGames?.SDK?.game?.happytime?.(); } catch {}
+    TMA.haptic('success');
     sound.playWin();
 
     const stars = state.moves <= state.level.screws.length + 2 ? 3 : 2;
@@ -655,7 +641,7 @@ function checkWinOrJam() {
     if (!canMatch) {
       state.jammed = true;
       state.paused = true;
-      cgGameplayStop();
+      TMA.haptic('error');
       sound.playJam();
       updateBoostButtonsUI();
       el.modalJam.classList.remove('hidden');
@@ -666,6 +652,7 @@ function checkWinOrJam() {
 function collectScrew(screw) {
   screw.removed = true;
   state.moves++;
+  TMA.haptic('light');
   if (typeof screw.screenX === 'number') {
     spawnCyanSparks(screw.screenX, screw.screenY, SCREW_COLORS[screw.color].light, 10);
   }
@@ -738,6 +725,7 @@ function collectScrew(screw) {
 
     if (box.count >= 3) {
       completedBoxIdx = boxIdx;
+      TMA.haptic('medium');
       sound.playBoxSeal(state.combo);
       state.score += 150;
       state.shake = Math.max(state.shake, 6);
@@ -841,7 +829,6 @@ const REWARD_LABELS = {
 function runSimulatedRewardedAd(kind, onGrant) {
   const prevMuted = state.save.muted;
   state.paused = true;
-  cgGameplayStop();
   sound.setMuted(true);
 
   if (el.adRewardLabel) el.adRewardLabel.textContent = REWARD_LABELS[kind] || 'GRANTING REWARD...';
@@ -865,78 +852,48 @@ function runSimulatedRewardedAd(kind, onGrant) {
       state.paused = false;
       onGrant();
       updateBoostButtonsUI();
-      if (!state.won && !state.jammed) cgGameplayStart();
     }
   }, 50);
 }
 
-// CrazyGames Rewarded Ad (Always prefer live SDK.ad.requestAd; simulated fallback only if SDK is missing)
+// Telegram Mini App Rewarded Ad (AdsGram / Monetag with local desktop fallback)
 async function runRewardedBoost(kind, onGrant) {
   if (state.adInFlight) return;
   state.adInFlight = true;
 
-  if (sdkInitPromise) {
-    try { await sdkInitPromise; } catch { }
-  }
+  const prevMuted = state.save.muted;
+  state.paused = true;
+  sound.setMuted(true);
 
-  if (window.CrazyGames?.SDK?.ad?.requestAd) {
-    const prevMuted = state.save.muted;
-    state.paused = true;
-    sound.setMuted(true);
-    cgGameplayStop();
-
-    try {
-      window.CrazyGames.SDK.ad.requestAd('rewarded', {
-        adStarted: () => {
-          state.paused = true;
-          sound.setMuted(true);
-          cgGameplayStop();
-        },
-        adFinished: () => {
-          state.adInFlight = false;
-          if (el.modalAd) el.modalAd.classList.add('hidden');
-          sound.setMuted(prevMuted);
-          state.paused = false;
-          onGrant();
-          updateBoostButtonsUI();
-          if (!state.won && !state.jammed && !state.timedOut) cgGameplayStart();
-        },
-        adError: () => {
-          state.adInFlight = false;
-          if (el.modalAd) el.modalAd.classList.add('hidden');
-          sound.setMuted(prevMuted);
-          state.paused = false;
-          if (!state.won && !state.jammed && !state.timedOut) cgGameplayStart();
-          showToast('Ad unavailable right now. Please disable AdBlock or try again.');
-        },
-      });
-    } catch {
+  await TMA.showRewardedAd(
+    () => {
       state.adInFlight = false;
       if (el.modalAd) el.modalAd.classList.add('hidden');
       sound.setMuted(prevMuted);
       state.paused = false;
-      if (!state.won && !state.jammed && !state.timedOut) cgGameplayStart();
-      showToast('Ad unavailable right now. Please try again.');
+      onGrant();
+      updateBoostButtonsUI();
+    },
+    {
+      onFallback: () => {
+        state.adInFlight = false;
+        sound.setMuted(prevMuted);
+        runSimulatedRewardedAd(kind, onGrant);
+      },
+      onError: () => {
+        state.adInFlight = false;
+        if (el.modalAd) el.modalAd.classList.add('hidden');
+        sound.setMuted(prevMuted);
+        state.paused = false;
+        showToast('Ad unavailable right now. Please try again.');
+      },
     }
-    return;
-  }
-
-  state.adInFlight = false;
-  runSimulatedRewardedAd(kind, onGrant);
+  );
 }
 
-// CrazyGames Midgame Ad every 3rd completed level
-async function runMidgameAd(onDone) {
+// Telegram Mini App Interstitial Ad every 3rd completed level
+async function runInterstitialAd(onDone) {
   if (state.levelNum % 3 !== 0) {
-    onDone();
-    return;
-  }
-
-  if (sdkInitPromise) {
-    try { await sdkInitPromise; } catch { }
-  }
-
-  if (!window.CrazyGames?.SDK?.ad?.requestAd) {
     onDone();
     return;
   }
@@ -944,30 +901,12 @@ async function runMidgameAd(onDone) {
   const prevMuted = state.save.muted;
   state.paused = true;
   sound.setMuted(true);
-  cgGameplayStop();
-  try {
-    window.CrazyGames.SDK.ad.requestAd('midgame', {
-      adStarted: () => {
-        state.paused = true;
-        sound.setMuted(true);
-        cgGameplayStop();
-      },
-      adFinished: () => {
-        sound.setMuted(prevMuted);
-        state.paused = false;
-        onDone();
-      },
-      adError: () => {
-        sound.setMuted(prevMuted);
-        state.paused = false;
-        onDone();
-      },
-    });
-  } catch {
+
+  await TMA.showInterstitialAd(() => {
     sound.setMuted(prevMuted);
     state.paused = false;
     onDone();
-  }
+  });
 }
 
 function showTimeoutModal() {
@@ -1019,7 +958,7 @@ function triggerTimeUpCollapse() {
   state.collapsing = true;
   state.collapseTimer = 0;
   state.chainsCut = true;
-  cgGameplayStop();
+  TMA.haptic('error');
   sound.playSnap();
 
   for (const s of state.level.screws) {
@@ -1064,7 +1003,6 @@ function grantExtraTimeFromTimeout() {
     el.modalTimeout.style.cssText = '';
   }
   updateHud();
-  cgGameplayStart();
 }
 
 function grantExtraHole() {
@@ -1075,7 +1013,6 @@ function grantExtraHole() {
   sound.playBoxSeal();
   renderBuffer();
   updateBoostButtonsUI();
-  cgGameplayStart();
 }
 
 function grantAutoMatch() {
@@ -1868,7 +1805,6 @@ function init() {
     safePlayClick();
     state.paused = true;
     sound.setAdMuted(true);
-    cgGameplayStop();
     if (el.pauseOverlay) {
       el.pauseOverlay.classList.remove('hidden');
       el.pauseOverlay.style.cssText = 'position: fixed !important; inset: 0 !important; display: flex !important; align-items: center !important; justify-content: center !important; z-index: 99999 !important; pointer-events: auto !important;';
@@ -1882,7 +1818,6 @@ function init() {
       el.pauseOverlay.classList.add('hidden');
       el.pauseOverlay.style.cssText = '';
     }
-    cgGameplayStart();
   });
   el.btnPauseRestart?.addEventListener('click', () => {
     safePlayClick();
@@ -1897,17 +1832,28 @@ function init() {
   });
   el.btnPauseMute?.addEventListener('click', toggleMute);
   el.btnLevelsBack?.addEventListener('click', () => { safePlayClick(); showScreen('home'); });
-  el.btnHudLevels?.addEventListener('click', () => { safePlayClick(); state.paused = true; cgGameplayStop(); showScreen('levels'); });
+  el.btnHudLevels?.addEventListener('click', () => { safePlayClick(); state.paused = true; showScreen('levels'); });
+  el.btnHudInvite?.addEventListener('click', handleInviteClick);
 
   el.btnBoostHole?.addEventListener('click', () => { safePlayClick(); runRewardedBoost('hole', grantExtraHole); });
-  el.btnBoostMatch?.addEventListener('click', () => { safePlayClick(); runRewardedBoost('match', grantAutoMatch); });
+  el.btnBoostMatch?.addEventListener('click', () => {
+    safePlayClick();
+    if ((state.save.freeMagnetCharges || 0) > 0) {
+      state.save.freeMagnetCharges--;
+      writeSave(state.save);
+      updateBoostButtonsUI();
+      grantAutoMatch();
+      return;
+    }
+    runRewardedBoost('match', grantAutoMatch);
+  });
   el.btnBoostSmash?.addEventListener('click', () => { safePlayClick(); runRewardedBoost('smash', grantSmashPlate); });
   el.btnJamHole?.addEventListener('click', () => { safePlayClick(); runRewardedBoost('hole', grantExtraHole); });
 
   el.btnWinNext?.addEventListener('click', () => {
     safePlayClick();
     const next = state.levelNum < TOTAL_LEVELS ? state.levelNum + 1 : 1;
-    runMidgameAd(() => startLevel(next));
+    runInterstitialAd(() => startLevel(next));
   });
   el.btnWinReplay?.addEventListener('click', () => { safePlayClick(); startLevel(state.levelNum); });
   el.btnWinLevels?.addEventListener('click', () => { safePlayClick(); hideModals(); showScreen('levels'); });
@@ -1942,9 +1888,11 @@ function init() {
 
   window.addEventListener('resize', resizeBoardCanvas);
 
+  TMA.init();
   updateMuteUI();
+  updateInviteButtonUI();
+  setInterval(updateInviteButtonUI, 1000);
   showScreen('home');
-  initCrazyGamesSDK();
   requestAnimationFrame(tick);
 }
 
