@@ -52,6 +52,7 @@ const state = {
   won: false,
   jammed: false,
   paused: false,
+  hasMadeFirstMove: false,
   collapsing: false,
   collapseTimer: 0,
   timeoutModalTimerId: null,
@@ -384,6 +385,7 @@ function startLevel(levelNumber) {
   state.won = false;
   state.jammed = false;
   state.paused = false;
+  state.hasMadeFirstMove = false;
   state.collapsing = false;
   state.collapseTimer = 0;
   state.timedOut = false;
@@ -802,6 +804,7 @@ function handleBoardTap(clientX, clientY) {
     }
     state.hoverScrewId = null;
     el.boardCanvas.style.cursor = 'default';
+    if (!state.hasMadeFirstMove) state.hasMadeFirstMove = true;
     collectScrew(best);
     return;
   }
@@ -1765,6 +1768,7 @@ function tick(now) {
 
     if (
       state.screen === 'game' &&
+      state.hasMadeFirstMove &&
       !state.paused &&
       !state.won &&
       !state.jammed &&
