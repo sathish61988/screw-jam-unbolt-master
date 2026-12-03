@@ -893,22 +893,38 @@ async function runRewardedBoost(kind, onGrant) {
   );
 }
 
-// Telegram Mini App Interstitial Ad every 3rd completed level
-async function runInterstitialAd(onDone) {
-  if (state.levelNum % 3 !== 0) {
-    onDone();
-    return;
-  }
-
+function showLevelTransitionAd(onComplete) {
+  if (state.adInFlight) return;
   const prevMuted = state.save.muted;
   state.paused = true;
+  state.adInFlight = true;
   sound.setMuted(true);
 
-  await TMA.showInterstitialAd(() => {
+  let finished = false;
+  let fallbackTimer = null;
+  const finishOnce = () => {
+    if (finished) return;
+    finished = true;
+    if (fallbackTimer) clearTimeout(fallbackTimer);
     sound.setMuted(prevMuted);
+    state.adInFlight = false;
     state.paused = false;
-    onDone();
-  });
+    onComplete();
+  };
+
+  fallbackTimer = setTimeout(finishOnce, 5000);
+  if (typeof window.show_12401858 === 'function') {
+    try {
+      Promise.resolve(window.show_12401858())
+        .then(finishOnce)
+        .catch(finishOnce);
+      return;
+    } catch {
+      finishOnce();
+      return;
+    }
+  }
+  finishOnce();
 }
 
 function showTimeoutModal() {
@@ -1870,7 +1886,7 @@ function init() {
   el.btnWinNext?.addEventListener('click', () => {
     safePlayClick();
     const next = state.levelNum + 1;
-    runInterstitialAd(() => startLevel(next));
+    showLevelTransitionAd(() => startLevel(next));
   });
   el.btnWinReplay?.addEventListener('click', () => { safePlayClick(); startLevel(state.levelNum); });
   el.btnWinLevels?.addEventListener('click', () => { safePlayClick(); hideModals(); showScreen('levels'); });
