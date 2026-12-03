@@ -17,7 +17,7 @@ function loadSave() {
     if (raw) {
       const p = JSON.parse(raw);
       return {
-        unlocked: Math.max(1, Math.min(TOTAL_LEVELS, Number(p.unlocked) || 1)),
+        unlocked: Math.max(1, Number(p.unlocked) || 1),
         stars: p.stars && typeof p.stars === 'object' ? p.stars : {},
         muted: Boolean(p.muted),
         freeMagnetCharges: Math.max(0, Number(p.freeMagnetCharges) || 0),
@@ -252,7 +252,8 @@ function renderLevelSelect() {
   el.lblCleared.textContent = String(cleared);
   el.levelsGrid.innerHTML = '';
 
-  for (let i = 1; i <= TOTAL_LEVELS; i++) {
+  const totalGridLevels = Math.max(TOTAL_LEVELS, Math.ceil((state.save.unlocked + 5) / 5) * 5);
+  for (let i = 1; i <= totalGridLevels; i++) {
     const meta = getLevelMeta(i);
     const unlocked = i <= state.save.unlocked;
     const stars = state.save.stars[i] || 0;
@@ -415,7 +416,7 @@ function startLevel(levelNumber) {
 function updateHud() {
   if (!state.level) return;
   const fallenCount = state.level.plates.filter(p => p.fallen || p.falling).length;
-  el.hudLevel.textContent = `${String(state.levelNum).padStart(2, '0')}/${TOTAL_LEVELS}`;
+  el.hudLevel.textContent = `LV ${String(state.levelNum).padStart(2, '0')}`;
   el.hudScore.textContent = String(state.score);
   el.hudPlates.textContent = `${fallenCount}/${state.level.totalPlates}`;
 
@@ -620,7 +621,7 @@ function checkWinOrJam() {
     const stars = state.moves <= state.level.screws.length + 2 ? 3 : 2;
     const prev = state.save.stars[state.levelNum] || 0;
     state.save.stars[state.levelNum] = Math.max(prev, stars);
-    if (state.levelNum >= state.save.unlocked && state.levelNum < TOTAL_LEVELS) {
+    if (state.levelNum >= state.save.unlocked) {
       state.save.unlocked = state.levelNum + 1;
     }
     writeSave(state.save);
@@ -630,7 +631,7 @@ function checkWinOrJam() {
       el.winStars.textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars);
       el.winScore.textContent = String(state.score);
       el.winPlates.textContent = `${state.level.totalPlates}/${state.level.totalPlates}`;
-      el.btnWinNext.textContent = state.levelNum < TOTAL_LEVELS ? 'NEXT LEVEL →' : 'ALL 25 CLEARED! ★';
+      el.btnWinNext.textContent = 'NEXT LEVEL →';
       el.modalWin.classList.remove('hidden');
     }, 650);
     return;
@@ -1752,7 +1753,11 @@ function tick(now) {
       !state.jammed &&
       !state.collapsing &&
       !state.timedOut &&
-      !state.adInFlight
+      !state.adInFlight &&
+      el.modalWin?.classList.contains('hidden') &&
+      el.modalJam?.classList.contains('hidden') &&
+      el.modalTimeout?.classList.contains('hidden') &&
+      el.pauseOverlay?.classList.contains('hidden')
     ) {
       state.timeLeft = Math.max(0, state.timeLeft - dt);
       const wholeSec = Math.ceil(state.timeLeft);
@@ -1864,7 +1869,7 @@ function init() {
 
   el.btnWinNext?.addEventListener('click', () => {
     safePlayClick();
-    const next = state.levelNum < TOTAL_LEVELS ? state.levelNum + 1 : 1;
+    const next = state.levelNum + 1;
     runInterstitialAd(() => startLevel(next));
   });
   el.btnWinReplay?.addEventListener('click', () => { safePlayClick(); startLevel(state.levelNum); });

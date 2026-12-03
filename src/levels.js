@@ -1,4 +1,4 @@
-// 25 Progressive Screw Jam Levels with Varied Plate Shapes & Buried Targets
+// Unlimited Progressive Screw Jam Levels (Level 1 -> Infinity)
 export const TOTAL_LEVELS = 25;
 
 export const SCREW_COLORS = {
@@ -24,7 +24,7 @@ function mulberry32(seed) {
 }
 
 export function getLevelMeta(levelNumber) {
-  const lvl = Math.max(1, Math.min(TOTAL_LEVELS, levelNumber));
+  const lvl = Math.max(1, Math.floor(Number(levelNumber) || 1));
   if (lvl <= 3) {
     // Levels 1-3 (Warmup): 3-4 plates, 2-3 colors, 9-12 screws
     const colorCount = lvl <= 2 ? 2 : 3;
@@ -43,10 +43,12 @@ export function getLevelMeta(levelNumber) {
     const totalScrews = 24 + Math.floor((lvl - 9) / 3) * 3;
     return { lvl, layers: 4 + (lvl >= 13 ? 1 : 0), colorCount: 5, plateCount, totalScrews };
   }
-  // Levels 17-25 (Master): 11-14 interlocking plates, 6 colors, 30-36 screws
-  const plateCount = 11 + Math.floor(((lvl - 17) / 8) * 3);
-  const totalScrews = 30 + Math.floor((lvl - 17) / 4) * 3;
-  return { lvl, layers: 5 + (lvl >= 21 ? 1 : 0), colorCount: 6, plateCount, totalScrews };
+  // Levels 17+ (Master -> Infinity): 11-18 interlocking plates, 6 colors, 30-45 screws
+  const extraTier = Math.max(0, lvl - 17);
+  const plateCount = Math.min(18, 11 + Math.floor(extraTier / 3));
+  const totalScrews = Math.min(45, 30 + Math.floor(extraTier / 3) * 3);
+  const layers = Math.min(7, 5 + Math.floor(extraTier / 6));
+  return { lvl, layers, colorCount: 6, plateCount, totalScrews };
 }
 
 // Varied plate blueprints: horizontal beams, vertical strips, blocks, and L-shaped plates
