@@ -756,3 +756,8 @@ html, body {
   pointer-events: none;
 }
 .hidden { display: none !important; pointer-events: none !important; }
+
+.is-board-blurred {
+  filter: blur(10px);
+  transition: filter 0.15s ease;
+}

@@ -116,6 +116,7 @@ const el = {
   btnPauseResume: document.getElementById('btn-pause-resume'),
   btnPauseRestart: document.getElementById('btn-pause-restart'),
   btnPauseLevels: document.getElementById('btn-pause-levels'),
+  btnPauseLobby: document.getElementById('btn-pause-lobby'),
   btnPauseMute: document.getElementById('btn-pause-mute'),
   hudLevel: document.getElementById('hud-level'),
   timerPill: document.getElementById('timer-pill'),
@@ -1838,6 +1839,7 @@ function init() {
     safePlayClick();
     state.paused = true;
     sound.setAdMuted(true);
+    el.boardCanvas?.classList.add('is-board-blurred');
     if (el.pauseOverlay) {
       el.pauseOverlay.classList.remove('hidden');
       el.pauseOverlay.style.cssText = 'position: fixed !important; inset: 0 !important; display: flex !important; align-items: center !important; justify-content: center !important; z-index: 99999 !important; pointer-events: auto !important;';
@@ -1847,6 +1849,7 @@ function init() {
     safePlayClick();
     state.paused = false;
     sound.setAdMuted(false);
+    el.boardCanvas?.classList.remove('is-board-blurred');
     if (el.pauseOverlay) {
       el.pauseOverlay.classList.add('hidden');
       el.pauseOverlay.style.cssText = '';
@@ -1855,7 +1858,30 @@ function init() {
   el.btnPauseRestart?.addEventListener('click', () => {
     safePlayClick();
     sound.setAdMuted(false);
+    el.boardCanvas?.classList.remove('is-board-blurred');
     startLevel(state.levelNum);
+  });
+  el.btnPauseLobby?.addEventListener('click', () => {
+    safePlayClick();
+    const lobbyUrl = 'https://tapzone-arcade-lobby.vercel.app';
+    try {
+      if (window.Telegram?.WebApp?.openLink) {
+        window.Telegram.WebApp.openLink(lobbyUrl);
+        return;
+      }
+    } catch (_) {}
+    window.location.href = lobbyUrl;
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && state.screen === 'game') {
+      if (state.paused) el.btnPauseResume?.click();
+      else el.btnHudPause?.click();
+    }
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && state.screen === 'game' && !state.paused && !state.won && !state.jammed && !state.timedOut && !state.adInFlight) {
+      el.btnHudPause?.click();
+    }
   });
   el.btnPauseLevels?.addEventListener('click', () => {
     safePlayClick();
