@@ -7,6 +7,9 @@
   <title>Screw Jam: Unbolt Master</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <link rel="stylesheet" href="style.css" />
+  <style>
+    .app-shell { padding-top: calc(max(8px, env(safe-area-inset-top, 0px)) + 28px) !important; }
+  </style>
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -279,6 +282,7 @@
 
   <script src="src/presence.js" data-game="Screw Jam"></script>
   <script src="src/prize-match.js"></script>
+  <script src="src/tz-nav-pause.js"></script>
   <script type="module" src="src/game.js"></script>
 </body>
 </html>
