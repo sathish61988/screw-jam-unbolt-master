@@ -276,7 +276,11 @@ function renderLevelSelect() {
     btn.disabled = !unlocked;
     btn.addEventListener('click', () => {
       sound.playClick();
-      startLevel(i);
+      if (window.TapZonePrize) {
+        window.TapZonePrize.openModeModal({ allow1v1: false, onStart: () => startLevel(i) });
+      } else {
+        startLevel(i);
+      }
     });
     el.levelsGrid.appendChild(btn);
   }
@@ -636,6 +640,7 @@ function checkWinOrJam() {
       el.winPlates.textContent = `${state.level.totalPlates}/${state.level.totalPlates}`;
       el.btnWinNext.textContent = 'NEXT LEVEL →';
       el.modalWin.classList.remove('hidden');
+      window.TapZonePrize?.recordMatchEnd({ won: true });
     }, 650);
     return;
   }
@@ -650,6 +655,7 @@ function checkWinOrJam() {
       sound.playJam();
       updateBoostButtonsUI();
       el.modalJam.classList.remove('hidden');
+      window.TapZonePrize?.recordMatchEnd({ won: false });
     }
   }
 }
@@ -940,6 +946,7 @@ function showTimeoutModal() {
   state.collapsing = false;
   state.timedOut = true;
   try { sound.playJam(); } catch {}
+  window.TapZonePrize?.recordMatchEnd({ won: false });
 
   let modal = el.modalTimeout || document.getElementById('modal-timeout');
   if (!modal) {
@@ -1823,7 +1830,14 @@ function safePlayClick() {
 
 function init() {
   // Attach Menu & Play button navigation first so audio/canvas issues never block starting
-  el.btnHomePlay?.addEventListener('click', () => { safePlayClick(); startLevel(state.save.unlocked); });
+  el.btnHomePlay?.addEventListener('click', () => {
+    safePlayClick();
+    if (window.TapZonePrize) {
+      window.TapZonePrize.openModeModal({ allow1v1: false, onStart: () => startLevel(state.save.unlocked) });
+    } else {
+      startLevel(state.save.unlocked);
+    }
+  });
   el.btnHomeLevels?.addEventListener('click', () => { safePlayClick(); showScreen('levels'); });
   el.btnHomeMute?.addEventListener('click', toggleMute);
   el.btnHomeArcade?.addEventListener('click', () => {
