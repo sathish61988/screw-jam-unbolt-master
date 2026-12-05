@@ -29,23 +29,8 @@ function initAdsGram() {
 }
 
 function initMonetagInApp() {
-  if (inAppInitialized) return;
-  if (typeof window.show_12401858 !== 'function') return;
+  // Disabled mid-gameplay inApp interval ads; Monetag Zone 12401858 runs only on level transitions & rewarded hints.
   inAppInitialized = true;
-  try {
-    Promise.resolve(
-      window.show_12401858({
-        type: 'inApp',
-        inAppSettings: {
-          frequency: 2,
-          capping: 0.1,
-          interval: 30,
-          timeout: 5,
-          everyPage: false,
-        },
-      })
-    ).catch(() => { });
-  } catch { }
 }
 
 export const TMA = {
