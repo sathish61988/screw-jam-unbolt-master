@@ -4,13 +4,12 @@
  * native Telegram share sheet, haptic feedback, and local browser fallback.
  */
 
-const ADSGRAM_BLOCK_ID = 'YOUR_ADSGRAM_BLOCK_ID';
+const ADSGRAM_BLOCK_ID = '63871';
 const TELEGRAM_BOT_URL = 'https://t.me/TapZoneArcadeBot/play';
 const SHARE_TEXT = 'Screw Jam: Unbolt Master — Can you unbolt all 25 steampunk levels?';
 
 let adsgramController = null;
 let initialized = false;
-let inAppInitialized = false;
 
 function getWebApp() {
   return window.Telegram?.WebApp || null;
@@ -25,12 +24,7 @@ function initAdsGram() {
   } catch {
     adsgramController = null;
   }
-  return adsgramController;
-}
-
-function initMonetagInApp() {
-  // Disabled mid-gameplay inApp interval ads; Monetag Zone 12401858 runs only on level transitions & rewarded hints.
-  inAppInitialized = true;
+    return adsgramController;
 }
 
 export const TMA = {
@@ -50,10 +44,6 @@ export const TMA = {
     }
 
     initAdsGram();
-    initMonetagInApp();
-    if (!inAppInitialized && typeof window.addEventListener === 'function') {
-      window.addEventListener('load', initMonetagInApp, { once: true });
-    }
   },
 
   /**
@@ -76,27 +66,7 @@ export const TMA = {
   showRewardedAd(onReward, opts = {}) {
     const { onFallback, onError } = opts;
 
-    // 1. Monetag Zone 12401858 Rewarded Interstitial with 'pop' fallback
-    if (typeof window.show_12401858 === 'function') {
-      return Promise.resolve(window.show_12401858())
-        .then(() => {
-          onReward?.();
-          return true;
-        })
-        .catch(() => {
-          return Promise.resolve(window.show_12401858('pop'))
-            .then(() => {
-              onReward?.();
-              return true;
-            })
-            .catch((err) => {
-              onError?.(err);
-              return false;
-            });
-        });
-    }
-
-    // 2. AdsGram fallback if configured
+    // 1. AdsGram Block 63871
     const controller = initAdsGram();
     if (controller && typeof controller.show === 'function') {
       return Promise.resolve(controller.show())
