@@ -8,23 +8,31 @@ const ADSGRAM_BLOCK_ID = '63871';
 const TELEGRAM_BOT_URL = 'https://t.me/TapZoneArcadeBot/play';
 const SHARE_TEXT = 'Screw Jam: Unbolt Master — Can you unbolt all 25 steampunk levels?';
 
-let adsgramController = null;
 let initialized = false;
 
 function getWebApp() {
   return window.Telegram?.WebApp || null;
 }
 
-function initAdsGram() {
-  if (adsgramController) return adsgramController;
+function getAdsgramBlockId() {
   try {
-    if (window.Adsgram && typeof window.Adsgram.init === 'function' && ADSGRAM_BLOCK_ID !== 'YOUR_ADSGRAM_BLOCK_ID') {
-      adsgramController = window.Adsgram.init({ blockId: ADSGRAM_BLOCK_ID });
-    }
-  } catch {
-    adsgramController = null;
+    const qBlock = new URLSearchParams(window.location.search).get('blockId');
+    if (qBlock && qBlock.trim()) return String(qBlock.trim());
+  } catch {}
+  return String(ADSGRAM_BLOCK_ID);
+}
+
+function initAdsGram() {
+  const initData = getWebApp()?.initData;
+  if (!initData || typeof initData !== 'string' || !initData.trim()) {
+    return null;
   }
-    return adsgramController;
+  try {
+    if (window.Adsgram && typeof window.Adsgram.init === 'function') {
+      return window.Adsgram.init({ blockId: getAdsgramBlockId() });
+    }
+  } catch {}
+  return null;
 }
 
 export const TMA = {
@@ -42,8 +50,6 @@ export const TMA = {
       try { webApp.setHeaderColor?.('#0b132b'); } catch { }
       try { webApp.setBackgroundColor?.('#030610'); } catch { }
     }
-
-    initAdsGram();
   },
 
   /**
@@ -64,33 +70,28 @@ export const TMA = {
    * @returns {Promise<boolean>}
    */
   showRewardedAd(onReward, opts = {}) {
-    const { onFallback, onError } = opts;
+    const onError = typeof opts === 'function' ? opts : opts?.onError;
 
-    // 1. AdsGram Block 63871
     const controller = initAdsGram();
     if (controller && typeof controller.show === 'function') {
       return Promise.resolve(controller.show())
         .then((result) => {
           if (!result || result.done !== false) {
-            onReward?.();
+            onReward?.(result);
             return true;
           }
           onError?.(new Error('Ad not completed'));
           return false;
         })
         .catch((err) => {
+          console.error(err);
           onError?.(err);
           return false;
         });
     }
 
-    // 3. Smooth fallback for regular desktop browser / local testing
-    if (typeof onFallback === 'function') {
-      onFallback();
-    } else {
-      onReward?.();
-    }
-    return Promise.resolve(true);
+    onError?.(new Error('AdsGram unavailable'));
+    return Promise.resolve(false);
   },
 
   /**

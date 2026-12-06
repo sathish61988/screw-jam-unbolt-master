@@ -923,19 +923,7 @@ function showLevelTransitionAd(onComplete) {
   };
 
   fallbackTimer = setTimeout(finishOnce, 5000);
-  const adController = window.Adsgram ? window.Adsgram.init({ blockId: "63871" }) : null;
-  if (adController) {
-    try {
-      adController.show()
-        .then(finishOnce)
-        .catch(finishOnce);
-      return;
-    } catch {
-      finishOnce();
-      return;
-    }
-  }
-  finishOnce();
+  TMA.showInterstitialAd(finishOnce);
 }
 
 function showTimeoutModal() {
