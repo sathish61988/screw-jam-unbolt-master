@@ -4,7 +4,7 @@
  * native Telegram share sheet, haptic feedback, and local browser fallback.
  */
 
-const ADSGRAM_BLOCK_ID = '63871';
+const ADSGRAM_BLOCK_ID = '64076';
 const TELEGRAM_BOT_URL = 'https://t.me/TapZoneArcadeBot/play';
 const SHARE_TEXT = 'Screw Jam: Unbolt Master — Can you unbolt all 25 steampunk levels?';
 
