@@ -641,7 +641,7 @@ function checkWinOrJam() {
       el.btnWinNext.textContent = 'NEXT LEVEL →';
       el.modalWin.classList.remove('hidden');
       window.TapZonePrize?.recordMatchEnd({ won: true });
-    }, 650);
+    }, 380);
     return;
   }
 
@@ -716,7 +716,7 @@ function collectScrew(screw) {
     ty: -16,
     color: screw.color,
     t: 0,
-    dur: 0.34,
+    dur: 0.22,
     angle: 0,
   });
 
@@ -1088,7 +1088,7 @@ function grantSmashPlate() {
 function resizeBoardCanvas() {
   const stage = el.boardCanvas.parentElement;
   if (!stage) return;
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
   const rect = stage.getBoundingClientRect();
   el.boardCanvas.width = Math.max(240, Math.floor(rect.width)) * dpr;
   el.boardCanvas.height = Math.max(240, Math.floor(rect.height)) * dpr;
@@ -1147,10 +1147,6 @@ function drawMetalChain(ctx, x1, y1, x2, y2) {
 
     if (i % 2 === 0) {
       // Front-facing 3D oval link: dark rim + brushed steel/gold gradient + white specular streak
-      ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
-      ctx.shadowBlur = 4;
-      ctx.shadowOffsetY = 2;
-
       ctx.strokeStyle = '#1e293b';
       ctx.lineWidth = 5.4;
       ctx.beginPath();
@@ -1168,7 +1164,6 @@ function drawMetalChain(ctx, x1, y1, x2, y2) {
       ctx.stroke();
 
       // Specular highlight streak
-      ctx.shadowBlur = 0;
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
       ctx.lineWidth = 1.2;
       ctx.beginPath();
@@ -1233,12 +1228,10 @@ function drawSuspendedPlate(ctx, px, py, pw, ph, col, plateObj = null, padX = 0,
     : [{ x: px, y: py, w: pw, h: ph }];
 
   ctx.save();
-  // Deep multi-layer cast shadow onto underlying plates
+  // Lightweight offset cast shadow onto underlying plates (zero shadowBlur for 60 FPS)
   ctx.save();
-  ctx.shadowColor = 'rgba(2, 6, 18, 0.72)';
-  ctx.shadowBlur = 18;
-  ctx.shadowOffsetY = 10;
-  drawPlateRects(ctx, rectsPx, rad, 0, depth, col.dark);
+  ctx.globalAlpha *= 0.42;
+  drawPlateRects(ctx, rectsPx, rad, 2, depth + 7, '#020612');
   ctx.restore();
 
   // 10px 3D bottom/side extrusion lip
@@ -1374,10 +1367,14 @@ function drawScrewTopCap(ctx, capX, capY, r, colorKey, blocked, spinAngle = 0, s
 
   // Warm gold hover feedback target ring centered precisely on the top cross-slot head
   if (hovered && !blocked) {
+    ctx.strokeStyle = 'rgba(251, 191, 36, 0.34)';
+    ctx.lineWidth = 6.2;
+    ctx.beginPath();
+    ctx.arc(capX, capY, r * 1.22, 0, Math.PI * 2);
+    ctx.stroke();
+
     ctx.strokeStyle = '#fbbf24';
-    ctx.shadowColor = '#fbbf24';
-    ctx.shadowBlur = 10;
-    ctx.lineWidth = 2.8;
+    ctx.lineWidth = 2.6;
     ctx.beginPath();
     ctx.arc(capX, capY, r * 1.22, 0, Math.PI * 2);
     ctx.stroke();
@@ -1388,7 +1385,7 @@ function drawScrewTopCap(ctx, capX, capY, r, colorKey, blocked, spinAngle = 0, s
 
 function drawBoard(dt, nowSec = 0) {
   if (!state.level || state.screen !== 'game') return;
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
   const rect = el.boardCanvas.getBoundingClientRect();
   if (rect.width <= 0 || rect.height <= 0) return;
   const targetW = Math.round(rect.width * dpr);
@@ -1463,11 +1460,11 @@ function drawBoard(dt, nowSec = 0) {
     if (p.falling || attached.length === 0) {
       if (!state.collapsing) {
         p.falling = true;
-        p.vy += 3.8 * dt;
+        p.vy += 6.2 * dt;
         p.offsetX += p.vx * dt;
         p.offsetY += p.vy * dt;
-        p.angle += p.vRot * dt;
-        if (p.offsetY > 1.35) {
+        p.angle += p.vRot * 1.45 * dt;
+        if (p.offsetY > 1.05) {
           p.fallen = true;
           updateHud();
           continue;
@@ -1485,7 +1482,7 @@ function drawBoard(dt, nowSec = 0) {
       const dx = comX - pivotX;
       const dy = comY - pivotY;
       const targetAngle = Math.hypot(dx, dy) > 2 ? Math.atan2(dx, dy) : 0;
-      const angAcc = 22 * Math.sin(targetAngle - p.angle) - 5.5 * p.angularVelocity;
+      const angAcc = 32 * Math.sin(targetAngle - p.angle) - 6.5 * p.angularVelocity;
       p.angularVelocity += angAcc * dt;
       p.angle += p.angularVelocity * dt;
     } else {
@@ -1605,8 +1602,8 @@ function drawBoard(dt, nowSec = 0) {
     const inv = 1 - p;
     const cxPos = inv * inv * fs.sx + 2 * inv * p * fs.cx + p * p * fs.tx;
     const cyPos = inv * inv * fs.sy + 2 * inv * p * fs.cy + p * p * fs.ty;
-    fs.angle += dt * 26;
-    if (Math.random() < 0.65) {
+    fs.angle += dt * 38;
+    if (Math.random() < 0.45) {
       state.particles.push({
         x: cxPos,
         y: cyPos,
@@ -1655,8 +1652,6 @@ function drawBoard(dt, nowSec = 0) {
     ctx.save();
     ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
     ctx.fillStyle = pt.color;
-    ctx.shadowColor = pt.color;
-    ctx.shadowBlur = 8;
     ctx.beginPath();
     ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
     ctx.fill();
@@ -1758,7 +1753,7 @@ function drawHomeShowcase(nowSec) {
 
 function tick(now) {
   try {
-    const dt = Math.min(0.05, (now - state.lastFrame) / 1000);
+    const dt = Math.max(0.001, Math.min(0.05, (now - state.lastFrame) / 1000));
     state.lastFrame = now;
     const nowSec = now / 1000;
 
