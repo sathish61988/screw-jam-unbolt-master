@@ -15,22 +15,27 @@ function getWebApp() {
 }
 
 function getAdsgramBlockId() {
+  if (window.__tzAdsgram && typeof window.__tzAdsgram.getBlockId === 'function') {
+    return window.__tzAdsgram.getBlockId(ADSGRAM_BLOCK_ID);
+  }
   try {
     const qBlock = new URLSearchParams(window.location.search).get('blockId');
-    if (qBlock && qBlock.trim()) return String(qBlock.trim());
+    if (qBlock && /^\d+$/.test(qBlock.trim())) return String(qBlock.trim());
   } catch {}
   return String(ADSGRAM_BLOCK_ID);
 }
 
-function initAdsGram() {
-  const initData = getWebApp()?.initData;
-  if (!initData || typeof initData !== 'string' || !initData.trim()) {
+async function initAdsGram() {
+  if (window.__tzAdsgram) window.__tzAdsgram.hydrateHash();
+  if (window.__tzAdsgram && !window.__tzAdsgram.isInsideTelegram()) {
     return null;
   }
+  const sdk = window.__tzAdsgram
+    ? await window.__tzAdsgram.waitForSdk(3000)
+    : (window.Adsgram && typeof window.Adsgram.init === 'function' ? window.Adsgram : null);
+  if (!sdk) return null;
   try {
-    if (window.Adsgram && typeof window.Adsgram.init === 'function') {
-      return window.Adsgram.init({ blockId: getAdsgramBlockId() });
-    }
+    return sdk.init({ blockId: getAdsgramBlockId() });
   } catch {}
   return null;
 }
@@ -69,10 +74,10 @@ export const TMA = {
    * @param {Function} [opts.onError] - Called if a live ad fails or is closed early.
    * @returns {Promise<boolean>}
    */
-  showRewardedAd(onReward, opts = {}) {
+  async showRewardedAd(onReward, opts = {}) {
     const onError = typeof opts === 'function' ? opts : opts?.onError;
 
-    const controller = initAdsGram();
+    const controller = await initAdsGram();
     if (controller && typeof controller.show === 'function') {
       return Promise.resolve(controller.show())
         .then((result) => {
@@ -84,14 +89,14 @@ export const TMA = {
           return false;
         })
         .catch((err) => {
-          console.error(err);
+          console.error('[AdsGram Error]', getAdsgramBlockId(), err);
           onError?.(err);
           return false;
         });
     }
 
     onError?.(new Error('AdsGram unavailable'));
-    return Promise.resolve(false);
+    return false;
   },
 
   /**
@@ -99,7 +104,7 @@ export const TMA = {
    * @param {Function} [onDone] - Always called once the ad completes or is skipped.
    */
   async showInterstitialAd(onDone) {
-    const controller = initAdsGram();
+    const controller = await initAdsGram();
     if (controller && typeof controller.show === 'function') {
       try {
         await controller.show();
