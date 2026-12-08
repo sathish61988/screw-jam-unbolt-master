@@ -442,6 +442,49 @@
     modal.classList.remove("hidden");
   }
 
+  const WINNERS_RTDB_URL = FIREBASE_DB_URL + "/winners.json";
+  const _reportedWinKeys = new Set();
+  function getPlayerDisplayName() {
+    try {
+      const q = new URLSearchParams(global.location.search).get("uname");
+      if (q && q.trim()) {
+        const clean = q.trim().slice(0, 24);
+        try { localStorage.setItem("tz_verified_name", clean); } catch (_) {}
+        return clean;
+      }
+    } catch (_) {}
+    try {
+      const tgFirst = tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.first_name;
+      if (tgFirst && String(tgFirst).trim()) return String(tgFirst).trim().slice(0, 24);
+    } catch (_) {}
+    try {
+      const lsName = localStorage.getItem("tz_verified_name");
+      if (lsName && lsName.trim() && lsName.trim() !== "Explorer") return lsName.trim().slice(0, 24);
+    } catch (_) {}
+    return "Player";
+  }
+  function reportLiveWinner(gameTitle, rewardText, eventKey) {
+    try {
+      if (!rewardText) return;
+      if (eventKey) {
+        if (_reportedWinKeys.has(eventKey)) return;
+        _reportedWinKeys.add(eventKey);
+      }
+      fetch(WINNERS_RTDB_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: getPlayerDisplayName(),
+          game: gameTitle,
+          reward: String(rewardText).trim(),
+          uid: uid,
+          ts: Date.now(),
+        }),
+        keepalive: true,
+      }).catch(() => {});
+    } catch (_) {}
+  }
+
   async function recordMatchEnd(opts) {
     if (activeMatch.settled) return;
     activeMatch.settled = true;
@@ -464,6 +507,7 @@
             return Math.round((curr + 0.25) * 100) / 100;
           });
           showToast("🏆 You won +₹0.25 Wallet!");
+          reportLiveWinner("Screw Jam", "₹0.25", "sj_solo_" + today + "_" + (winsToday + 1));
         }
       } else if (won && activeMatch.mode === "1v1") {
         await db.ref("users/" + uid + "/wallet").transaction((w) => {
@@ -471,6 +515,9 @@
           return Math.round((curr + 0.40) * 100) / 100;
         });
         showToast("⚔️ 1v1 Victory! +₹0.40 Wallet!");
+        reportLiveWinner("Screw Jam", "₹0.40", "sj_1v1_" + Date.now());
+      } else if (won) {
+        reportLiveWinner("Screw Jam", "Level Clear", "sj_free_" + Date.now());
       }
 
       // 2. Referral Reward Trigger (any match: Free or Prize)
